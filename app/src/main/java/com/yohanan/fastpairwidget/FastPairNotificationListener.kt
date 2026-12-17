@@ -49,7 +49,7 @@ class FastPairNotificationListener : NotificationListenerService() {
         // Keep the original Google notification PendingIntent before attempting
         // to parse battery data. Previously the parser's early-return could
         // prevent the widget from ever learning the device-details action.
-        notification.contentIntent?.let { BatteryStore.deviceDetailsIntent = it }
+        val detailsAction = notification.contentIntent\n            ?: notification.actions?.firstOrNull { it.actionIntent != null }?.actionIntent\n        detailsAction?.let { BatteryStore.deviceDetailsIntent = it }
 
         val previous = BatteryStore.load(this)
         val deviceName = texts.firstOrNull { it.contains("soundcore", true) }
