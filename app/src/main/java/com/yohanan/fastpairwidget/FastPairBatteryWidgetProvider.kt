@@ -10,6 +10,7 @@ import android.content.Intent
 import android.os.Bundle
 import android.provider.Settings
 import android.widget.RemoteViews
+import android.widget.Toast
 
 class FastPairBatteryWidgetProvider : AppWidgetProvider() {
     override fun onEnabled(context: Context) {
@@ -65,9 +66,12 @@ class FastPairBatteryWidgetProvider : AppWidgetProvider() {
             null
         }
 
-        // Prefer Google's original Fast Pair notification action: it opens the exact
-        // device page and carries the system-owned device identity. Samsung builds do
-        // not consistently support the hidden AOSP Settings action below.
+        // Refresh active Google notifications on every tap. The listener may have
+        // received a Fast Pair notification after the app was last opened.
+        FastPairNotificationListener.refreshFromActiveNotifications()
+
+        // Google's original notification PendingIntent is the only reliable route
+        // to its private Fast Pair device-details surface.
         val cached = BatteryStore.deviceDetailsIntent
         if (cached != null) {
             try {
@@ -80,34 +84,29 @@ class FastPairBatteryWidgetProvider : AppWidgetProvider() {
             }
         }
 
-        // Fallback only: try the device-specific Bluetooth Settings screen.
-        if (!address.isNullOrBlank()) {
-            val details = Intent(ACTION_BLUETOOTH_DEVICE_DETAILS).apply {
-                putExtra(
-                    EXTRA_SHOW_FRAGMENT_ARGUMENTS,
-                    Bundle().apply { putString("device_address", address) }
-                )
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-            }
-            try {
-                context.startActivity(details)
-                return
-            } catch (_: Exception) {
-                // Fall through to the generic Bluetooth page.
-            }
+        // No Google notification action is currently available. Open Google settings
+        // rather than sending the user to generic Bluetooth settings. Android/Google
+        // do not expose a public deep link to the private Saved Devices detail page.
+        Toast.makeText(
+            context,
+            "כדי למצוא את האוזניות: Google > כל השירותים > מכשירים > מכשירים שמורים",
+            Toast.LENGTH_LONG
+        ).show()
+        val googleSettings = Intent().setClassName(
+            "com.android.settings",
+            "com.android.settings.Settings\$GoogleSettingsActivity"
+        ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        try {
+            context.startActivity(googleSettings)
+        } catch (_: Exception) {
+            context.startActivity(
+                Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            )
         }
-
-        context.startActivity(
-            Intent(Settings.ACTION_BLUETOOTH_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        )
     }
 
     companion object {
         const val ACTION_OPEN_DETAILS = "com.yohanan.fastpairwidget.ACTION_OPEN_DETAILS"
-        private const val ACTION_BLUETOOTH_DEVICE_DETAILS =
-            "com.android.settings.BLUETOOTH_DEVICE_DETAIL_SETTINGS"
-        private const val EXTRA_SHOW_FRAGMENT_ARGUMENTS = ":settings:show_fragment_args"
-
         fun updateAllWidgets(context: Context) {
             val manager = AppWidgetManager.getInstance(context)
             val ids = manager.getAppWidgetIds(ComponentName(context, FastPairBatteryWidgetProvider::class.java))
