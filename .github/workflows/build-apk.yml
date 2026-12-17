@@ -10,17 +10,18 @@ permissions:
 
 jobs:
   build:
-    if: github.actor != 'github-actions[bot]'
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
+      - name: Checkout repository
         uses: actions/checkout@v4
         with:
           persist-credentials: true
 
-      - name: Unpack project into repository folders
+      - name: Extract complete Android project
+        shell: bash
         run: |
-          cat << 'EOF' | base64 -d | tar -xz
+          set -euo pipefail
+          cat <<'ARCHIVE' | base64 --decode | tar -xzvf -
           H4sIAM5eI2sC/+09a3PbRpL5zF+BcDd75IYE35KjkuxQEmVro1dJtLNblysWRA4lRCCAA0DZSqL/kM3Zu/HmndraOP5D/DvXPQ9g
           AAxI6hHbSYhULALT05iZ7unX9AwM160cj01roJ94xsAi+lngv3XLVxWupWaT/oUr+bfWaDbEb/a8Vluqtt7Sqm+9gmvsB4YHr3/r
           93m51vjEtH3t05wGlzko5PvOSDfsgeeYA91wXcvsG4Hp2PliCOF4J/rHJDj2DKipnzmBZdqiCoBd5nL8hmO1jRHxXaNPtDWNor9w
@@ -126,39 +127,40 @@ jobs:
           1tJi/8cr1P/sSPcRHmjJDAGPuA5MUoz4+tKRMuybK9JJYSPjnNh4rpNnWNJjxkwHFPeB4wVhIR4VMiAunsdr9y8OwW22xtGZ8hkN
           2KUChQSFw+TDrfb2Tm9/r3dwuP+Xzka3d9g52D8q3rQH2EjMRT3wHDxCmH8OScsrT//P50y7b40HpJBfAWMmX1yIssW1uBbX4lpc
           i2txLa7FtbgW1+JaXItrcS2uxbW4FtfiWlyLa3G93uv/AX8tjzkAyAAA
-          EOF
+          ARCHIVE
+          test -f settings.gradle.kts
+          test -f build.gradle.kts
+          test -f app/build.gradle.kts
+          test -f app/src/main/AndroidManifest.xml
+          echo "Project files extracted and verified."
 
-      - name: Add project documentation and ignore rules
+      - name: Commit extracted project files
+        shell: bash
         run: |
-          cat > README.md <<'EOF'
+          set -euo pipefail
+          cat > README.md <<'README'
           # FastPair Battery Widget
 
-          Android home-screen widget for displaying left earbud, right earbud, and charging-case battery levels from Google Fast Pair notifications.
+          Android home-screen widget for showing earbud and case battery levels when compatible Google Fast Pair notifications provide that information.
 
           ## Build
-          GitHub Actions builds a debug APK on each push to `main`.
-          Download it from the workflow run's **Artifacts** section.
+          GitHub Actions builds a debug APK. Download it from the workflow run's Artifacts section.
 
           ## Setup
-          Install the APK, open the app, grant Notification Access, then add the widget to the home screen.
-
-          **Note:** Battery values depend on compatible Google Fast Pair notifications. This project does not query every Bluetooth device directly.
-          EOF
-          cat > .gitignore <<'EOF'
+          Install the APK, open the app, grant Notification Access, and add the widget to the home screen.
+          README
+          cat > .gitignore <<'IGNORE'
           .gradle/
           **/build/
           local.properties
           *.iml
           .idea/
-          EOF
-
-      - name: Commit unpacked project files
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          IGNORE
           git add -A
           if ! git diff --cached --quiet; then
-            git commit -m "Add Android earbuds battery widget project"
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit -m "Add complete FastPair battery widget Android project"
             git push
           fi
 
@@ -171,16 +173,17 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
 
-      - name: Set up Gradle
+      - name: Set up Gradle 8.9 (required by Android Gradle Plugin 8.7)
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
 
-      - name: Build Debug APK
-        run: gradle assembleDebug --no-daemon --stacktrace
+      - name: Build debug APK
+        run: gradle --no-daemon --stacktrace assembleDebug
 
-      - name: Upload APK artifact
+      - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
           name: FastPairBatteryWidget-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
