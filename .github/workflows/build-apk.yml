@@ -32,7 +32,7 @@ jobs:
           set -euo pipefail
           if [ -z "$ANDROID_SIGNING_CONFIG" ]; then
             echo "has_key=false" >> "$GITHUB_OUTPUT"
-            echo "No private signing key configured; building a test APK only."
+            echo "No private signing key configured; building an unsigned release APK for testing only."
           else
             python3 - <<'PY'
           import base64, json, os
@@ -70,28 +70,28 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Build APK
+      - name: Build release APK
         run: |
           set -euo pipefail
           gradle --version
-          gradle --no-daemon --stacktrace assembleDebug
-          test -s app/build/outputs/apk/debug/app-debug.apk
+          gradle --no-daemon --stacktrace assembleRelease
+          test -s app/build/outputs/apk/release/app-release.apk
 
-      - name: Upload APK artifact
+      - name: Upload release APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: FastPairBatteryWidget-debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: FastPairBatteryWidget-release-apk
+          path: app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
 
       - name: Read app version
         id: app-version
         shell: bash
         run: |
-          VERSION="$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts)"
+          VERSION="$(grep -oP 'versionName = "\\K[^"]+' app/build.gradle.kts)"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
 
-      - name: Publish update release
+      - name: Publish signed update release
         if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.signing.outputs.has_key == 'true'
         uses: softprops/action-gh-release@v2
         with:
@@ -100,6 +100,6 @@ jobs:
           body: |
             עדכון לאפליקציית סוללת אוזניות.
             יש להתקין מעל הגרסה הקיימת; אין צורך להסיר אותה.
-          files: app/build/outputs/apk/debug/app-debug.apk
+          files: app/build/outputs/apk/release/app-release.apk
           overwrite_files: true
           make_latest: true
