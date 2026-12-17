@@ -13,6 +13,8 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
+import android.os.Handler
+import android.os.Looper
 import android.os.ParcelUuid
 import androidx.core.app.NotificationCompat
 
@@ -27,6 +29,14 @@ class FastPairTrackingService : Service() {
     private val fastPairUuid = ParcelUuid.fromString("0000fe2c-0000-1000-8000-00805f9b34fb")
     private val targetName = Regex("soundcore|P41i|A3937", RegexOption.IGNORE_CASE)
     private var lastState: BatteryState? = null
+    private val refreshHandler = Handler(Looper.getMainLooper())
+    private val refreshRunnable = object : Runnable {
+        override fun run() {
+            // BLE scan remains continuous; this refreshes the widget from the latest verified values.
+            FastPairBatteryWidgetProvider.updateAllWidgets(this@FastPairTrackingService)
+            refreshHandler.postDelayed(this, REFRESH_INTERVAL_MS)
+        }
+    }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -46,6 +56,8 @@ class FastPairTrackingService : Service() {
         createNotificationChannel()
         val initial = BatteryStore.load(this)
         startAsForeground(buildNotification(initial))
+        refreshHandler.removeCallbacks(refreshRunnable)
+        refreshHandler.postDelayed(refreshRunnable, REFRESH_INTERVAL_MS)
         getTargetAddresses()
         val adapter = BluetoothAdapter.getDefaultAdapter()
         if (adapter == null || !adapter.isEnabled) {
@@ -204,6 +216,7 @@ class FastPairTrackingService : Service() {
             val cb = scanCallback
             if (cb != null) scanner?.stopScan(cb)
         } catch (_: Exception) {}
+        refreshHandler.removeCallbacks(refreshRunnable)
         scanCallback = null
         scanner = null
         getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean("active", false).apply()
@@ -216,6 +229,7 @@ class FastPairTrackingService : Service() {
             val cb = scanCallback
             if (cb != null) scanner?.stopScan(cb)
         } catch (_: Exception) {}
+        refreshHandler.removeCallbacks(refreshRunnable)
         scanCallback = null
         getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean("active", false).apply()
         super.onDestroy()
@@ -229,5 +243,6 @@ class FastPairTrackingService : Service() {
         private const val PREFS = "live_tracking"
         private const val CHANNEL_ID = "p41i_live_tracking"
         private const val NOTIFICATION_ID = 4171
+        private const val REFRESH_INTERVAL_MS = 20_000L
     }
 }
