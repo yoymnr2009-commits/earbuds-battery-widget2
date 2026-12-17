@@ -72,7 +72,7 @@ class FastPairNotificationListener : NotificationListenerService() {
             it.contains("soundcore", ignoreCase = true)
         }?.trim() ?: prev.deviceName
 
-        val pctRegex = Regex("""(\d{1,3})\s*%""")
+        val pctRegex = Regex("(\d{1,3})\s*%")
         val rightPct = extractLabeledPercent(texts, listOf("ימין", "right"), pctRegex) ?: prev.rightPct
         val casePct = extractLabeledPercent(texts, listOf("נרתיק", "case"), pctRegex) ?: prev.casePct
         val leftPct = extractLabeledPercent(texts, listOf("שמאל", "left"), pctRegex) ?: prev.leftPct
