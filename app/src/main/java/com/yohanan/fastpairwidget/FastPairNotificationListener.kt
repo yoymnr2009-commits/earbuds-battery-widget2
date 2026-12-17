@@ -101,17 +101,48 @@ class FastPairNotificationListener : NotificationListenerService() {
         labels: List<String>,
         pctRegex: Regex
     ): Int? {
-        for (i in texts.indices) {
-            val t = texts[i].lowercase()
-            if (labels.any { t.contains(it.lowercase()) }) {
-                pctRegex.find(texts[i])?.groupValues?.get(1)?.toIntOrNull()?.let {
-                    if (it in 0..100) return it
-                }
-                if (i + 1 < texts.size) {
-                    pctRegex.find(texts[i + 1])?.groupValues?.get(1)?.toIntOrNull()?.let {
-                        if (it in 0..100) return it
-                    }
-                }
+        // Fast Pair may place several battery readings in one RemoteViews text action.
+        // Associate each percentage with the closest preceding component label, rather
+        // than returning the first percentage from any string that happens to contain a label.
+        val combined = texts.joinToString("\\n")
+        data class LabelAt(val position: Int, val value: String)
+        val labelMatches = mutableListOf<LabelAt>()
+
+        val knownLabels = listOf(
+            "ימין" to "right",
+            "right" to "right",
+            "שמאל" to "left",
+            "left" to "left",
+            "נרתיק" to "case",
+            "case" to "case",
+            "charging case" to "case"
+        )
+        knownLabels.forEach { (label, key) ->
+            val pattern = if (label.all { it.code < 128 }) {
+                Regex("(?<![A-Za-z])" + Regex.escape(label) + "(?![A-Za-z])", RegexOption.IGNORE_CASE)
+            } else {
+                Regex(Regex.escape(label), RegexOption.IGNORE_CASE)
+            }
+            pattern.findAll(combined).forEach { match ->
+                labelMatches.add(LabelAt(match.range.first, key))
+            }
+        }
+
+        val wanted = labels.firstOrNull()?.let {
+            when (it.lowercase()) {
+                "ימין", "right" -> "right"
+                "שמאל", "left" -> "left"
+                "נרתיק", "case" -> "case"
+                else -> it.lowercase()
+            }
+        } ?: return null
+
+        val sortedLabels = labelMatches.sortedBy { it.position }
+        for (percentMatch in pctRegex.findAll(combined)) {
+            val nearestLabel = sortedLabels.lastOrNull { it.position < percentMatch.range.first }
+            if (nearestLabel?.value == wanted) {
+                val value = percentMatch.groupValues[1].toIntOrNull()
+                if (value != null && value in 0..100) return value
             }
         }
         return null
