@@ -3,11 +3,9 @@ package com.yohanan.fastpairwidget
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
-import android.bluetooth.BluetoothAdapter
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import android.os.Bundle
 import android.provider.Settings
 import android.widget.RemoteViews
 import android.widget.Toast
@@ -53,19 +51,6 @@ class FastPairBatteryWidgetProvider : AppWidgetProvider() {
     }
 
     private fun openDeviceDetails(context: Context) {
-        val state = BatteryStore.load(context)
-        val address = try {
-            BluetoothAdapter.getDefaultAdapter()?.bondedDevices
-                ?.firstOrNull { device ->
-                    val name = device.name ?: return@firstOrNull false
-                    name.equals(state.deviceName, ignoreCase = true) ||
-                        name.contains("P41i", ignoreCase = true) ||
-                        state.deviceName.contains(name, ignoreCase = true)
-                }?.address
-        } catch (_: SecurityException) {
-            null
-        }
-
         // Refresh active Google notifications on every tap. The listener may have
         // received a Fast Pair notification after the app was last opened.
         FastPairNotificationListener.refreshFromActiveNotifications()
