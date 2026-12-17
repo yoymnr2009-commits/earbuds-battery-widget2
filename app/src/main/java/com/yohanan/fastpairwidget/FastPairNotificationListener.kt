@@ -14,34 +14,46 @@ import android.service.notification.StatusBarNotification
 class FastPairNotificationListener : NotificationListenerService() {
     override fun onListenerConnected() {
         super.onListenerConnected()
+        activeService = this
         scanActiveNotifications()
+    }
+
+    override fun onDestroy() {
+        if (activeService === this) activeService = null
+        super.onDestroy()
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
         if (sbn?.packageName == GMS_PACKAGE) rememberDeviceDetailsAction(sbn)
     }
 
-    fun scanActiveNotifications() {
+    fun scanActiveNotifications(): Boolean {
+        var found = false
         try {
             activeNotifications?.forEach {
-                if (it.packageName == GMS_PACKAGE) rememberDeviceDetailsAction(it)
+                if (it.packageName == GMS_PACKAGE && rememberDeviceDetailsAction(it)) found = true
             }
         } catch (_: Exception) {}
+        return found
     }
 
-    private fun rememberDeviceDetailsAction(sbn: StatusBarNotification) {
-        val notification = sbn.notification ?: return
+    private fun rememberDeviceDetailsAction(sbn: StatusBarNotification): Boolean {
+        val notification = sbn.notification ?: return false
         val text = collectText(notification).joinToString(" ").lowercase()
         val belongsToP41i = text.contains("soundcore") ||
             text.contains("p41i") ||
             text.contains("a3937")
-        if (!belongsToP41i) return
+        if (!belongsToP41i) return false
 
         // Keep Google's original device-details action only.
         // Never parse percentages, labels, charging state, or RemoteViews.
         val detailsAction = notification.contentIntent
             ?: notification.actions?.firstOrNull { it.actionIntent != null }?.actionIntent
-        detailsAction?.let { BatteryStore.deviceDetailsIntent = it }
+        detailsAction?.let {
+            BatteryStore.deviceDetailsIntent = it
+            return true
+        }
+        return false
     }
 
     private fun collectText(notification: Notification): List<String> {
@@ -72,5 +84,17 @@ class FastPairNotificationListener : NotificationListenerService() {
 
     companion object {
         private const val GMS_PACKAGE = "com.google.android.gms"
+
+        @Volatile
+        private var activeService: FastPairNotificationListener? = null
+
+        /** Refresh Google's currently visible notifications before the widget uses a cached action. */
+        fun refreshFromActiveNotifications(): Boolean {
+            return try {
+                activeService?.scanActiveNotifications() ?: false
+            } catch (_: Exception) {
+                false
+            }
+        }
     }
 }
