@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">אבחון סוללת אוזניות</string>
+    <string name="app_name">אוזניות – מעקב סוללה</string>
     <string name="widget_name">soundcore P41i</string>
     <string name="widget_desc">מציג את טבעות הסוללה של ימין, נרתיק ושמאל ופותח את פרטי המכשיר בלחיצה</string>
 </resources>
