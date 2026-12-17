@@ -1,6 +1,9 @@
 package com.yohanan.fastpairwidget
 
+import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.widget.Button
@@ -11,12 +14,16 @@ import androidx.core.app.NotificationManagerCompat
 
 class MainActivity : AppCompatActivity() {
     private lateinit var tvStatus: TextView
+    private lateinit var tvBluetoothDiagnostic: TextView
+    private lateinit var btnBluetoothDiagnostic: Button
     private val prefs by lazy { getSharedPreferences("widget_appearance", MODE_PRIVATE) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
         tvStatus = findViewById(R.id.tv_status)
+        tvBluetoothDiagnostic = findViewById(R.id.tv_bluetooth_diagnostic)
+        btnBluetoothDiagnostic = findViewById(R.id.btn_bluetooth_diagnostic)
 
         val transparency = findViewById<SeekBar>(R.id.seek_transparency)
         val size = findViewById<SeekBar>(R.id.seek_size)
@@ -52,11 +59,56 @@ class MainActivity : AppCompatActivity() {
             FastPairBatteryWidgetProvider.updateAllWidgets(this)
             updateStatusText()
         }
+        btnBluetoothDiagnostic.setOnClickListener { requestBluetoothPermissionAndScan() }
     }
 
     override fun onResume() {
         super.onResume()
         if (::tvStatus.isInitialized) updateStatusText()
+    }
+
+    private fun requestBluetoothPermissionAndScan() {
+        val permissions = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            arrayOf(
+                Manifest.permission.BLUETOOTH_SCAN,
+                Manifest.permission.BLUETOOTH_CONNECT
+            )
+        } else {
+            arrayOf(Manifest.permission.ACCESS_FINE_LOCATION)
+        }
+        val missing = permissions.filter {
+            checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED
+        }
+        if (missing.isNotEmpty()) {
+            requestPermissions(missing.toTypedArray(), REQUEST_BLUETOOTH_PERMISSIONS)
+            return
+        }
+        runBluetoothScan()
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == REQUEST_BLUETOOTH_PERMISSIONS) {
+            if (grantResults.isNotEmpty() && grantResults.all { it == PackageManager.PERMISSION_GRANTED }) {
+                runBluetoothScan()
+            } else {
+                tvBluetoothDiagnostic.text = "לא ניתנה הרשאת Nearby devices. בלי ההרשאה אי אפשר לבדוק את שידורי Bluetooth."
+            }
+        }
+    }
+
+    private fun runBluetoothScan() {
+        btnBluetoothDiagnostic.isEnabled = false
+        tvBluetoothDiagnostic.text =
+            "בודק מכשירים משויכים וסורק שידורי Bluetooth LE למשך 20 שניות. השאר את האוזניות מחוברות ופתח את הקופסה."
+        BluetoothDiagnostics(this).scan { result ->
+            tvBluetoothDiagnostic.text = result
+            btnBluetoothDiagnostic.isEnabled = true
+        }
     }
 
     private fun updateStatusText() {
@@ -66,11 +118,11 @@ class MainActivity : AppCompatActivity() {
 
         tvStatus.text = when {
             !enabled ->
-                "חסרה הרשאת גישה להתראות. יש להפעיל אותה כדי לקרוא נתוני סוללה מ-Google Fast Pair."
+                "חסרה הרשאת גישה להתראות. יש להפעיל אותה כדי לקרוא נתוני Fast Pair."
             !hasData ->
-                "הרשאת ההתראות פעילה, אבל עדיין לא נקלטו אחוזי סוללה. חבר את האוזניות, פתח את התראת Google Fast Pair והשאר אותה מוצגת. לאחר מכן לחץ על רענון."
+                "ההרשאה פעילה, אך עדיין לא נקלטו אחוזי סוללה."
             else ->
-                "התקבלו נתוני סוללה מ-Fast Pair.\n" + state.deviceName +
+                "נתוני סוללה אחרונים מ-Fast Pair.\n" + state.deviceName +
                     "\nימין: " + format(state.rightPct) +
                     " | נרתיק: " + format(state.casePct) +
                     " | שמאל: " + format(state.leftPct)
@@ -78,4 +130,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun format(value: Int) = if (value in 0..100) value.toString() + "%" else "--%"
+
+    companion object {
+        private const val REQUEST_BLUETOOTH_PERMISSIONS = 4102
+    }
 }
