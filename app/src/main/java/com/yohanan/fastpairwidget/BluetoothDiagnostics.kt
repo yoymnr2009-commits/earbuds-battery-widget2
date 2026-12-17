@@ -95,6 +95,30 @@ class BluetoothDiagnostics(private val context: Context) {
                         append(uuid.uuid)
                         append(": ")
                         append(data.toHex())
+                        if (uuid == fastPairUuid) {
+                            val battery = parseFastPairBattery(data)
+                            if (battery != null) {
+                                val old = BatteryStore.load(context)
+                                val updated = old.copy(
+                                    deviceName = "soundcore P41i",
+                                    leftPct = battery.leftPct, rightPct = battery.rightPct,
+                                    casePct = battery.casePct,
+                                    leftCharging = battery.leftCharging,
+                                    rightCharging = battery.rightCharging,
+                                    caseCharging = battery.caseCharging
+                                )
+                                if (updated != old) {
+                                    BatteryStore.save(context, updated)
+                                    FastPairBatteryWidgetProvider.updateAllWidgets(context)
+                                }
+                                append("\n  Fast Pair סוללה: שמאל ")
+                                append(if (battery.leftPct in 0..100) "${battery.leftPct}%" else "--%")
+                                append(" | ימין ")
+                                append(if (battery.rightPct in 0..100) "${battery.rightPct}%" else "--%")
+                                append(" | קופסה ")
+                                append(if (battery.casePct in 0..100) "${battery.casePct}%" else "--%")
+                            }
+                        }
                     }
                     val manufacturer = record.manufacturerSpecificData
                     for (i in 0 until manufacturer.size()) {
@@ -125,6 +149,40 @@ class BluetoothDiagnostics(private val context: Context) {
         } catch (e: Exception) {
             finish("לא ניתן להתחיל סריקה: ${e.javaClass.simpleName}: ${e.message ?: "לא ידוע"}")
         }
+    }
+
+    private data class FastPairBattery(
+        val leftPct: Int, val rightPct: Int, val casePct: Int,
+        val leftCharging: Boolean, val rightCharging: Boolean, val caseCharging: Boolean
+    )
+
+    // Fast Pair Battery Notification: after Account Key Data and Salt,
+    // a 0x3? / 0x4? field contains L, R, Case values in that exact order.
+    private fun parseFastPairBattery(data: ByteArray): FastPairBattery? {
+        if (data.size < 5 || data[0].toInt() and 0xFF != 0x00) return null
+        var offset = 1
+        while (offset < data.size) {
+            val field = data[offset++].toInt() and 0xFF
+            val length = (field ushr 4) and 0x0F
+            val type = field and 0x0F
+            if (length == 0 || offset + length > data.size) return null
+            if ((type == 0x3 || type == 0x4) && length in 1..3) {
+                fun level(index: Int): Int {
+                    if (index >= length) return -1
+                    val raw = data[offset + index].toInt() and 0xFF
+                    val value = raw and 0x7F
+                    return if (value in 0..100) value else -1
+                }
+                fun charging(index: Int): Boolean =
+                    index < length && (data[offset + index].toInt() and 0x80) != 0
+                return FastPairBattery(
+                    leftPct = level(0), rightPct = level(1), casePct = level(2),
+                    leftCharging = charging(0), rightCharging = charging(1), caseCharging = charging(2)
+                )
+            }
+            offset += length
+        }
+        return null
     }
 
     private fun ByteArray.toHex(): String =
