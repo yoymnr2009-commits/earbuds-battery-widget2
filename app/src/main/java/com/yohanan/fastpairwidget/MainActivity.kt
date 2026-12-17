@@ -21,15 +21,6 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
-
-        // Discard values saved by the older text-based component mapper.
-        // The next BLE scan repopulates them using Google's fixed L / R / Case field order.
-        val batteryPrefs = getSharedPreferences("fastpair_battery_prefs", MODE_PRIVATE)
-        if (batteryPrefs.getInt("component_mapping_version", 0) < 2) {
-            BatteryStore.save(this, BatteryState())
-            batteryPrefs.edit().putInt("component_mapping_version", 2).apply()
-        }
-
         tvStatus = findViewById(R.id.tv_status)
         tvBluetoothDiagnostic = findViewById(R.id.tv_bluetooth_diagnostic)
         btnBluetoothDiagnostic = findViewById(R.id.btn_bluetooth_diagnostic)

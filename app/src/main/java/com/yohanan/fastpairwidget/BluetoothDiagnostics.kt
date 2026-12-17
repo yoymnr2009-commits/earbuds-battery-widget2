@@ -166,32 +166,35 @@ class BluetoothDiagnostics(private val context: Context) {
     // Fast Pair Battery Notification: after Account Key Data and Salt,
     // a 0x3? / 0x4? field contains L, R, Case values in that exact order.
     private fun parseFastPairBattery(data: ByteArray): FastPairBattery? {
+        // Fast Pair advertising layout: flags + Account Key Data + salt + final
+        // battery field. The battery field is the LAST four bytes:
+        // 0x33 (3 values, show UI) or 0x34 (3 values, hide UI), then L/R/case.
+        // Do not walk earlier Account Key Data as TLV: it is opaque and may
+        // contain bytes such as 0xF0 that are not field headers.
         if (data.size < 5 || (data[0].toInt() and 0xFF) != 0x00) return null
-        var offset = 1
-        while (offset < data.size) {
-            val field = data[offset++].toInt() and 0xFF
-            val length = (field ushr 4) and 0x0F
-            val type = field and 0x0F
-            if (length == 0 || offset + length > data.size) return null
-            // The Fast Pair specification defines exactly three positions: left, right, case.
-            // Accept only a complete 3-byte battery field; partial fields are ambiguous. 
-            if ((type == 0x3 || type == 0x4) && length == 3) {
-                fun level(index: Int): Int {
-                    if (index >= length) return -1
-                    val raw = data[offset + index].toInt() and 0xFF
-                    val value = raw and 0x7F
-                    return if (value in 0..100) value else -1
-                }
-                fun charging(index: Int): Boolean =
-                    index < length && (data[offset + index].toInt() and 0x80) != 0
-                return FastPairBattery(
-                    leftPct = level(0), rightPct = level(1), casePct = level(2),
-                    leftCharging = charging(0), rightCharging = charging(1), caseCharging = charging(2)
-                )
-            }
-            offset += length
+
+        val headerIndex = data.size - 4
+        val header = data[headerIndex].toInt() and 0xFF
+        val count = (header ushr 4) and 0x0F
+        val type = header and 0x0F
+        if (count != 3 || (type != 0x3 && type != 0x4)) return null
+
+        fun level(index: Int): Int {
+            val raw = data[headerIndex + 1 + index].toInt() and 0xFF
+            val value = raw and 0x7F
+            return if (value in 0..100) value else -1
         }
-        return null
+        fun charging(index: Int): Boolean =
+            (data[headerIndex + 1 + index].toInt() and 0x80) != 0
+
+        return FastPairBattery(
+            leftPct = level(0),
+            rightPct = level(1),
+            casePct = level(2),
+            leftCharging = charging(0),
+            rightCharging = charging(1),
+            caseCharging = charging(2)
+        )
     }
 
     private fun ByteArray.toHex(): String =

@@ -51,9 +51,6 @@ object RingRenderer {
                     strokeWidth = stroke
                     strokeCap = Paint.Cap.ROUND
                     color = ringColor
-                }.apply {
-                    // Subtle soft halo gives the fluorescent colors a neon appearance.
-                    setShadowLayer(sizePx * 0.025f, 0f, 0f, ringColor)
                 }
                 val segmentSweep = (segmentPercent / 25f) * 84f
                 val segmentStart = -90f + index * 90f + 3f
@@ -111,10 +108,9 @@ object RingRenderer {
     private fun batteryColor(percent: Int): Int {
         if (percent < 0) return Color.parseColor("#80868B")
         val stops = listOf(
-            100 to Color.parseColor("#39FF14"),
-            50 to Color.parseColor("#39FF14"),
-            35 to Color.parseColor("#BFFF00"),
-            25 to Color.parseColor("#FFFF00"),
+            100 to Color.parseColor("#00E676"),
+            50 to Color.parseColor("#00E676"),
+            35 to Color.parseColor("#FFEB3B"),
             20 to Color.parseColor("#FF9800"),
             5 to Color.parseColor("#F44336"),
             0 to Color.parseColor("#B71C1C")
