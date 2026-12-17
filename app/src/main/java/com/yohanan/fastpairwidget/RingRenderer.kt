@@ -22,11 +22,18 @@ object RingRenderer {
         val rect = RectF(cx - radius, cy - radius, cx + radius, cy + radius)
 
         val clamped = percent.coerceIn(0, 100)
+        val segmentColors = intArrayOf(
+            Color.parseColor("#42A5F5"),
+            Color.parseColor("#26C6DA"),
+            Color.parseColor("#66BB6A"),
+            Color.parseColor("#AB47BC")
+        )
         val ringColor = when {
             percent < 0 -> Color.parseColor("#6B7280")
-            clamped <= 15 -> Color.parseColor("#EF4444")
-            clamped <= 30 -> Color.parseColor("#F59E0B")
-            else -> Color.parseColor("#22C55E")
+            clamped <= 25 -> segmentColors[0]
+            clamped <= 50 -> segmentColors[1]
+            clamped <= 75 -> segmentColors[2]
+            else -> segmentColors[3]
         }
 
         // טבעת רקע
@@ -37,16 +44,21 @@ object RingRenderer {
         }
         canvas.drawOval(rect, trackPaint)
 
-        // קשת אחוז הסוללה
+        // טבעת התקדמות בארבעה מקטעים צבעוניים, עם רווח קטן בין המקטעים.
         if (percent >= 0) {
-            val arcPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                style = Paint.Style.STROKE
-                strokeWidth = stroke
-                strokeCap = Paint.Cap.ROUND
-                color = ringColor
+            for (index in 0..3) {
+                val segmentPercent = (clamped - index * 25).coerceIn(0, 25)
+                if (segmentPercent <= 0) continue
+                val arcPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    style = Paint.Style.STROKE
+                    strokeWidth = stroke
+                    strokeCap = Paint.Cap.ROUND
+                    color = segmentColors[index]
+                }
+                val segmentSweep = (segmentPercent / 25f) * 84f
+                val segmentStart = -90f + index * 90f + 3f
+                canvas.drawArc(rect, segmentStart, segmentSweep, false, arcPaint)
             }
-            val sweep = (clamped / 100f) * 360f
-            canvas.drawArc(rect, -90f, sweep, false, arcPaint)
         }
 
         // אייקון מרכזי (אוזנייה ימנית / נרתיק / שמאלית)
