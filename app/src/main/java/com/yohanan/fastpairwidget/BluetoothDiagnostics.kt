@@ -123,7 +123,7 @@ class BluetoothDiagnostics(private val context: Context) {
         } catch (e: SecurityException) {
             finish("Android חסם את הסריקה: חסרה הרשאת Nearby devices / Bluetooth Scan.")
         } catch (e: Exception) {
-            finish("לא ניתן להתחיל סריקה: \${e.javaClass.simpleName}: \${e.message ?: ""}")
+            finish("לא ניתן להתחיל סריקה: ${e.javaClass.simpleName}: ${e.message ?: "לא ידוע"}")
         }
     }
 
