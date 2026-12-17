@@ -57,3 +57,4 @@ jobs:
           if-no-files-found: error
 
 # Rebuild after Fast Pair battery parser correction.
+# Rebuild after disabling notification battery-text parsing.
