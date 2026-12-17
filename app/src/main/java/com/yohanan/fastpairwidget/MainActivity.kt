@@ -118,13 +118,13 @@ class MainActivity : AppCompatActivity() {
 
         tvStatus.text = when {
             hasData ->
-                "נתוני סוללה נקלטו משידור Bluetooth LE של Fast Pair.\\n" + state.deviceName +
-                    "\\nימין: " + format(state.rightPct) +
+                "נתוני סוללה נקלטו משידור Bluetooth LE של Fast Pair.\n" + state.deviceName +
+                    "\nימין: " + format(state.rightPct) +
                     " | נרתיק: " + format(state.casePct) +
                     " | שמאל: " + format(state.leftPct) +
-                    if (enabled) "\\nגישה להתראות פעילה." else "\\nגישה להתראות אינה פעילה (אופציונלית)."
+                    if (enabled) "\nגישה להתראות פעילה." else "\nגישה להתראות אינה פעילה (אופציונלית)."
             else ->
-                "עדיין אין נתוני סוללה שמורים. אשר הרשאת מכשירים קרובים והפעל סריקת Bluetooth.\\n" +
+                "עדיין אין נתוני סוללה שמורים. אשר הרשאת מכשירים קרובים והפעל סריקת Bluetooth.\n" +
                     if (enabled) "גישה להתראות פעילה." else "גישה להתראות משמשת רק לזיהוי פעולות ההתראה של Google; היא אינה נדרשת לפענוח שידור BLE."
         }
     }
