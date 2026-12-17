@@ -1,0 +1,228 @@
+package com.yohanan.fastpairwidget
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.Service
+import android.bluetooth.BluetoothAdapter
+import android.bluetooth.le.BluetoothLeScanner
+import android.bluetooth.le.ScanCallback
+import android.bluetooth.le.ScanFilter
+import android.bluetooth.le.ScanResult
+import android.bluetooth.le.ScanSettings
+import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.os.Build
+import android.os.IBinder
+import android.os.ParcelUuid
+import androidx.core.app.NotificationCompat
+
+/**
+ * User-started foreground service that continuously listens for Fast Pair
+ * battery advertisements and refreshes the widget/ongoing notification.
+ */
+class FastPairTrackingService : Service() {
+    private var scanner: BluetoothLeScanner? = null
+    private var scanCallback: ScanCallback? = null
+    private val targetAddresses = mutableSetOf<String>()
+    private val fastPairUuid = ParcelUuid.fromString("0000fe2c-0000-1000-8000-00805f9b34fb")
+    private val targetName = Regex("soundcore|P41i|A3937", RegexOption.IGNORE_CASE)
+    private var lastState: BatteryState? = null
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_STOP) {
+            stopTracking()
+            return START_NOT_STICKY
+        }
+        if (intent?.action == ACTION_START || intent == null) {
+            startTracking()
+        }
+        return START_STICKY
+    }
+
+    private fun startTracking() {
+        if (scanCallback != null) return
+        createNotificationChannel()
+        val initial = BatteryStore.load(this)
+        startAsForeground(buildNotification(initial))
+        getTargetAddresses()
+        val adapter = BluetoothAdapter.getDefaultAdapter()
+        if (adapter == null || !adapter.isEnabled) {
+            updateNotificationText("Bluetooth כבוי — הפעילי Bluetooth כדי להמשיך")
+            return
+        }
+        val activeScanner = adapter.bluetoothLeScanner
+        if (activeScanner == null) {
+            updateNotificationText("סריקת Bluetooth LE אינה זמינה")
+            return
+        }
+        scanner = activeScanner
+        val callback = object : ScanCallback() {
+            override fun onScanResult(callbackType: Int, result: ScanResult) {
+                handleResult(result)
+            }
+            override fun onBatchScanResults(results: MutableList<ScanResult>) {
+                results.forEach(::handleResult)
+            }
+            override fun onScanFailed(errorCode: Int) {
+                updateNotificationText("סריקת Bluetooth נכשלה ($errorCode)")
+            }
+        }
+        scanCallback = callback
+        try {
+            val settings = ScanSettings.Builder()
+                .setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY)
+                .setReportDelay(0)
+                .build()
+            val filters = listOf(ScanFilter.Builder().setServiceUuid(fastPairUuid).build())
+            activeScanner.startScan(filters, settings, callback)
+            getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean("active", true).apply()
+            updateNotification(BatteryStore.load(this))
+        } catch (e: SecurityException) {
+            scanCallback = null
+            updateNotificationText("חסרה הרשאת מכשירים קרובים")
+        } catch (e: Exception) {
+            scanCallback = null
+            updateNotificationText("לא ניתן להתחיל מעקב Bluetooth")
+        }
+    }
+
+    private fun getTargetAddresses() {
+        try {
+            BluetoothAdapter.getDefaultAdapter()?.bondedDevices.orEmpty().forEach { device ->
+                val name = device.name.orEmpty()
+                if (targetName.containsMatchIn(name)) targetAddresses.add(device.address.uppercase())
+            }
+        } catch (_: Exception) {}
+    }
+
+    private fun handleResult(result: ScanResult) {
+        val record = result.scanRecord ?: return
+        val data = record.getServiceData(fastPairUuid) ?: return
+        val name = try { result.device.name ?: record.deviceName ?: "" }
+            catch (_: SecurityException) { record.deviceName ?: "" }
+        val address = try { result.device.address.uppercase() } catch (_: Exception) { "" }
+        val matchesTarget = targetName.containsMatchIn(name) || address in targetAddresses
+        if (!matchesTarget) return
+
+        val battery = parseBattery(data) ?: return
+        val old = BatteryStore.load(this)
+        val discoveredName = when {
+            targetName.containsMatchIn(name) -> name
+            else -> old.deviceName.ifBlank { "soundcore P41i" }
+        }
+        val updated = old.copy(
+            deviceName = discoveredName,
+            leftPct = battery[0], rightPct = battery[1], casePct = battery[2],
+            leftCharging = battery[3] == 1, rightCharging = battery[4] == 1,
+            caseCharging = battery[5] == 1
+        )
+        if (updated != old) {
+            BatteryStore.save(this, updated)
+            FastPairBatteryWidgetProvider.updateAllWidgets(this)
+            updateNotification(updated)
+            lastState = updated
+        }
+    }
+
+    // Fast Pair Battery Notification encodes values in L, R, Case order.
+    // 0x7F is an unknown component value and is intentionally shown as --%.
+    private fun parseBattery(data: ByteArray): IntArray? {
+        if (data.size < 5 || (data[0].toInt() and 0xFF) != 0x00) return null
+        val headerIndex = data.size - 4
+        val header = data[headerIndex].toInt() and 0xFF
+        if (((header ushr 4) and 0x0F) != 3) return null
+        val type = header and 0x0F
+        if (type != 3 && type != 4) return null
+        val result = IntArray(6)
+        for (i in 0..2) {
+            val raw = data[headerIndex + 1 + i].toInt() and 0xFF
+            val value = raw and 0x7F
+            result[i] = if (value <= 100) value else -1
+            result[i + 3] = if ((raw and 0x80) != 0) 1 else 0
+        }
+        return result
+    }
+
+    private fun startAsForeground(notification: Notification) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
+        } else {
+            startForeground(NOTIFICATION_ID, notification)
+        }
+    }
+
+    private fun buildNotification(state: BatteryState): Notification {
+        val text = "ימין ${format(state.rightPct)}  •  נרתיק ${format(state.casePct)}  •  שמאל ${format(state.leftPct)}"
+        return NotificationCompat.Builder(this, CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_app_icon)
+            .setContentTitle(state.deviceName.ifBlank { "soundcore P41i" })
+            .setContentText(text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            .setCategory(NotificationCompat.CATEGORY_SERVICE)
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .setShowWhen(false)
+            .build()
+    }
+
+    private fun updateNotification(state: BatteryState) {
+        val manager = getSystemService(NotificationManager::class.java)
+        manager.notify(NOTIFICATION_ID, buildNotification(state))
+    }
+
+    private fun updateNotificationText(text: String) {
+        val state = BatteryStore.load(this)
+        val notification = NotificationCompat.Builder(this, CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_app_icon)
+            .setContentTitle(state.deviceName.ifBlank { "soundcore P41i" })
+            .setContentText(text)
+            .setCategory(NotificationCompat.CATEGORY_SERVICE)
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .setShowWhen(false)
+            .build()
+        getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, notification)
+    }
+
+    private fun createNotificationChannel() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val channel = NotificationChannel(CHANNEL_ID, "מעקב סוללת אוזניות", NotificationManager.IMPORTANCE_LOW)
+            getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
+        }
+    }
+
+    private fun stopTracking() {
+        try {
+            val cb = scanCallback
+            if (cb != null) scanner?.stopScan(cb)
+        } catch (_: Exception) {}
+        scanCallback = null
+        scanner = null
+        getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean("active", false).apply()
+        stopForeground(STOP_FOREGROUND_REMOVE)
+        stopSelf()
+    }
+
+    override fun onDestroy() {
+        try {
+            val cb = scanCallback
+            if (cb != null) scanner?.stopScan(cb)
+        } catch (_: Exception) {}
+        scanCallback = null
+        getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean("active", false).apply()
+        super.onDestroy()
+    }
+
+    private fun format(value: Int) = if (value in 0..100) "$value%" else "--%"
+
+    companion object {
+        const val ACTION_START = "com.yohanan.fastpairwidget.TRACK_START"
+        const val ACTION_STOP = "com.yohanan.fastpairwidget.TRACK_STOP"
+        private const val PREFS = "live_tracking"
+        private const val CHANNEL_ID = "p41i_live_tracking"
+        private const val NOTIFICATION_ID = 4171
+    }
+}
