@@ -65,7 +65,22 @@ class FastPairBatteryWidgetProvider : AppWidgetProvider() {
             null
         }
 
-        // This is the same device-details action used by Android's Bluetooth quick-settings UI.
+        // Prefer Google's original Fast Pair notification action: it opens the exact
+        // device page and carries the system-owned device identity. Samsung builds do
+        // not consistently support the hidden AOSP Settings action below.
+        val cached = BatteryStore.deviceDetailsIntent
+        if (cached != null) {
+            try {
+                cached.send()
+                return
+            } catch (_: PendingIntent.CanceledException) {
+                BatteryStore.deviceDetailsIntent = null
+            } catch (_: Exception) {
+                BatteryStore.deviceDetailsIntent = null
+            }
+        }
+
+        // Fallback only: try the device-specific Bluetooth Settings screen.
         if (!address.isNullOrBlank()) {
             val details = Intent(ACTION_BLUETOOTH_DEVICE_DETAILS).apply {
                 putExtra(
@@ -78,18 +93,7 @@ class FastPairBatteryWidgetProvider : AppWidgetProvider() {
                 context.startActivity(details)
                 return
             } catch (_: Exception) {
-                // Some manufacturer builds do not expose this internal Settings action.
-            }
-        }
-
-        // If Google supplied a device-specific notification action, use it before the generic page.
-        val cached = BatteryStore.deviceDetailsIntent
-        if (cached != null) {
-            try {
-                cached.send()
-                return
-            } catch (_: PendingIntent.CanceledException) {
-                BatteryStore.deviceDetailsIntent = null
+                // Fall through to the generic Bluetooth page.
             }
         }
 
