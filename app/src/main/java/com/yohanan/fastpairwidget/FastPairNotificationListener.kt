@@ -144,7 +144,7 @@ class FastPairNotificationListener : NotificationListenerService() {
 
     private fun parseBatteryValues(texts: List<String>): ParsedBatteries {
         val values = mutableMapOf<String, Int>()
-        val usedPercentPositions = mutableSetOf<Pair<Int, Int>>()
+        val usedLabelPositions = mutableSetOf<Pair<Int, Int>>()
 
         // Parse each notification text field independently. Never let a label
         // from one field claim a percentage from another field.
@@ -164,14 +164,15 @@ class FastPairNotificationListener : NotificationListenerService() {
             // with one-to-one matching so duplicate labels cannot steal values.
             percentages.forEach { pct ->
                 val candidate = labels
-                    .filter { label -> kotlin.math.abs(label.position - pct.position) <= 48 }
+                    .filter { label ->
+                        kotlin.math.abs(label.position - pct.position) <= 48 &&
+                            (fieldIndex to label.position) !in usedLabelPositions
+                    }
                     .minByOrNull { label -> kotlin.math.abs(label.position - pct.position) }
                     ?: return@forEach
-                val key = fieldIndex to pct.position
-                if (key in usedPercentPositions) return@forEach
                 if (candidate.value !in values) {
                     values[candidate.value] = pct.value
-                    usedPercentPositions.add(key)
+                    usedLabelPositions.add(fieldIndex to candidate.position)
                 }
             }
         }
