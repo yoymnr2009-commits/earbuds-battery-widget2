@@ -14,22 +14,6 @@ class FastPairBatteryWidgetProvider : AppWidgetProvider() {
         ids.forEach { updateWidget(context, manager, it) }
     }
 
-    override fun onReceive(context: Context, intent: Intent) {
-        super.onReceive(context, intent)
-        if (intent.action == ACTION_OPEN_DETAILS) {
-            val cached = BatteryStore.deviceDetailsIntent
-            if (cached != null) {
-                try {
-                    cached.send()
-                    return
-                } catch (_: PendingIntent.CanceledException) {
-                    BatteryStore.deviceDetailsIntent = null
-                }
-            }
-            context.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        }
-    }
-
     companion object {
         const val ACTION_OPEN_DETAILS = "com.yohanan.fastpairwidget.ACTION_OPEN_DETAILS"
 
@@ -67,13 +51,20 @@ class FastPairBatteryWidgetProvider : AppWidgetProvider() {
             views.setTextViewText(R.id.tv_case_pct, "נרתיק: ${formatPct(state.casePct)}")
             views.setTextViewText(R.id.tv_left_pct, "שמאל: ${formatPct(state.leftPct)}")
 
-            val click = Intent(context, FastPairBatteryWidgetProvider::class.java).apply {
-                action = ACTION_OPEN_DETAILS
+            // Launch the Fast Pair notification's original PendingIntent directly from the widget.
+            // This avoids starting an Activity from a background BroadcastReceiver, which Android
+            // may block. When the notification intent is unavailable, open Bluetooth settings
+            // through a direct Activity PendingIntent as a reliable fallback.
+            val clickPendingIntent = BatteryStore.deviceDetailsIntent ?: run {
+                val fallback = Intent(Settings.ACTION_BLUETOOTH_SETTINGS).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                PendingIntent.getActivity(
+                    context, 9101, fallback,
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                )
             }
-            val pending = PendingIntent.getBroadcast(
-                context, 0, click, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-            )
-            views.setOnClickPendingIntent(R.id.widget_root, pending)
+            views.setOnClickPendingIntent(R.id.widget_root, clickPendingIntent)
             manager.updateAppWidget(id, views)
         }
 
