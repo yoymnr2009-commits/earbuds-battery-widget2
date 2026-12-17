@@ -23,6 +23,34 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      - name: Prepare private signing key
+        id: signing
+        shell: bash
+        env:
+          ANDROID_SIGNING_CONFIG: ${{ secrets.ANDROID_SIGNING_CONFIG }}
+        run: |
+          set -euo pipefail
+          if [ -z "$ANDROID_SIGNING_CONFIG" ]; then
+            echo "has_key=false" >> "$GITHUB_OUTPUT"
+            echo "No private signing key configured; building a test APK only."
+          else
+            python3 - <<'PY'
+          import base64, json, os
+          config = json.loads(os.environ["ANDROID_SIGNING_CONFIG"])
+          required = ("keystore_base64", "store_password", "key_alias", "key_password")
+          if any(not config.get(k) for k in required):
+              raise SystemExit("Signing config is incomplete.")
+          with open("app/release-key.jks", "wb") as f:
+              f.write(base64.b64decode(config["keystore_base64"], validate=True))
+          with open(os.environ["GITHUB_ENV"], "a") as f:
+              f.write("ANDROID_KEYSTORE_PASSWORD=" + config["store_password"] + chr(10))
+              f.write("ANDROID_KEY_ALIAS=" + config["key_alias"] + chr(10))
+              f.write("ANDROID_KEY_PASSWORD=" + config["key_password"] + chr(10))
+          PY
+            echo "has_key=true" >> "$GITHUB_OUTPUT"
+            keytool -list -keystore app/release-key.jks -storepass "$(python3 -c 'import json,os;print(json.loads(os.environ["ANDROID_SIGNING_CONFIG"])["store_password"])')" >/dev/null
+          fi
+
       - name: Install Android SDK packages
         shell: bash
         run: |
@@ -42,16 +70,36 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Build debug APK
+      - name: Build APK
         run: |
           set -euo pipefail
           gradle --version
           gradle --no-daemon --stacktrace assembleDebug
           test -s app/build/outputs/apk/debug/app-debug.apk
 
-      - name: Upload debug APK
+      - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: FastPairBatteryWidget-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+
+      - name: Read app version
+        id: app-version
+        shell: bash
+        run: |
+          VERSION="$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts)"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Publish update release
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.signing.outputs.has_key == 'true'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.app-version.outputs.version }}
+          name: סוללת אוזניות v${{ steps.app-version.outputs.version }}
+          body: |
+            עדכון לאפליקציית סוללת אוזניות.
+            יש להתקין מעל הגרסה הקיימת; אין צורך להסיר אותה.
+          files: app/build/outputs/apk/debug/app-debug.apk
+          overwrite_files: true
+          make_latest: true
