@@ -32,7 +32,7 @@ jobs:
           set -euo pipefail
           if [ -z "$ANDROID_SIGNING_CONFIG" ]; then
             echo "has_key=false" >> "$GITHUB_OUTPUT"
-            echo "No private signing key configured; building an unsigned release APK for testing only."
+            echo "No private signing key configured; this build will be unsigned and is for testing only."
           else
             python3 - <<'PY'
           import base64, json, os
@@ -65,41 +65,54 @@ jobs:
           yes | "$SDKMANAGER" --licenses >/dev/null || true
           "$SDKMANAGER" --install "platform-tools" "platforms;android-35" "build-tools;35.0.0"
 
-      - name: Set up Gradle 8.9 (required by Android Gradle Plugin 8.7)
+      - name: Set up Gradle 8.9
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
 
       - name: Build release APK
+        id: build
+        shell: bash
         run: |
           set -euo pipefail
           gradle --version
           gradle --no-daemon --stacktrace assembleRelease
-          test -s app/build/outputs/apk/release/app-release.apk
+          if [ "${{ steps.signing.outputs.has_key }}" = "true" ]; then
+            APK="app/build/outputs/apk/release/app-release.apk"
+            test -s "$APK"
+            echo "signed=true" >> "$GITHUB_OUTPUT"
+          else
+            APK="app/build/outputs/apk/release/app-release-unsigned.apk"
+            test -s "$APK"
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+          fi
+          echo "apk_path=$APK" >> "$GITHUB_OUTPUT"
+          echo "Built APK: $APK"
 
       - name: Upload release APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: FastPairBatteryWidget-release-apk
-          path: app/build/outputs/apk/release/app-release.apk
+          name: FastPairBatteryWidget-${{ steps.build.outputs.signed == 'true' && 'signed' || 'unsigned-testing' }}-apk
+          path: ${{ steps.build.outputs.apk_path }}
           if-no-files-found: error
 
       - name: Read app version
         id: app-version
         shell: bash
         run: |
-          VERSION="$(grep -oP 'versionName = "\\K[^"]+' app/build.gradle.kts)"
+          VERSION="$(sed -n 's/.*versionName = "\([^"]*\)".*/\1/p' app/build.gradle.kts | head -n 1)"
+          test -n "$VERSION"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
 
       - name: Publish signed update release
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.signing.outputs.has_key == 'true'
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.signing.outputs.has_key == 'true' && steps.build.outputs.signed == 'true'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ steps.app-version.outputs.version }}
           name: סוללת אוזניות v${{ steps.app-version.outputs.version }}
           body: |
-            עדכון לאפליקציית סוללת אוזניות.
-            יש להתקין מעל הגרסה הקיימת; אין צורך להסיר אותה.
-          files: app/build/outputs/apk/release/app-release.apk
+            עדכון חתום לאפליקציית סוללת אוזניות.
+            ניתן להתקין מעל גרסה קודמת שנחתמה באותו מפתח.
+          files: ${{ steps.build.outputs.apk_path }}
           overwrite_files: true
           make_latest: true
