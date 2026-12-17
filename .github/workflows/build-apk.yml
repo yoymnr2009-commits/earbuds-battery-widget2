@@ -58,3 +58,5 @@ jobs:
 
 # Rebuild after Fast Pair battery parser correction.
 # Rebuild after disabling notification battery-text parsing.
+
+# Rebuild after adding continuous Fast Pair foreground tracking.
