@@ -108,24 +108,31 @@ class MainActivity : AppCompatActivity() {
         BluetoothDiagnostics(this).scan { result ->
             tvBluetoothDiagnostic.text = result
             btnBluetoothDiagnostic.isEnabled = true
+            updateStatusText()
         }
     }
 
     private fun updateStatusText() {
         val enabled = NotificationManagerCompat.getEnabledListenerPackages(this).contains(packageName)
+        val nearbyGranted = Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
+            (checkSelfPermission(Manifest.permission.BLUETOOTH_SCAN) == PackageManager.PERMISSION_GRANTED &&
+             checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED)
         val state = BatteryStore.load(this)
         val hasData = state.rightPct in 0..100 || state.casePct in 0..100 || state.leftPct in 0..100
 
         tvStatus.text = when {
             hasData ->
-                "נתוני סוללה נקלטו משידור Bluetooth LE של Fast Pair.\n" + state.deviceName +
-                    "\nימין: " + format(state.rightPct) +
+                "נתוני סוללה נקלטו משידור Bluetooth LE של Fast Pair.\\n" + state.deviceName +
+                    "\\nימין: " + format(state.rightPct) +
                     " | נרתיק: " + format(state.casePct) +
                     " | שמאל: " + format(state.leftPct) +
-                    if (enabled) "\nגישה להתראות פעילה." else "\nגישה להתראות אינה פעילה (אופציונלית)."
+                    if (enabled) "\\nגישה להתראות פעילה." else "\\nגישה להתראות אינה פעילה (אופציונלית)."
+            !nearbyGranted ->
+                "חסרה הרשאת מכשירים קרובים (Nearby devices). אפשר להפעיל אותה דרך הרשאות האפליקציה.\\n" +
+                    "גישה להתראות היא אופציונלית ואינה נדרשת לפענוח BLE."
             else ->
-                "עדיין אין נתוני סוללה שמורים. אשר הרשאת מכשירים קרובים והפעל סריקת Bluetooth.\n" +
-                    if (enabled) "גישה להתראות פעילה." else "גישה להתראות משמשת רק לזיהוי פעולות ההתראה של Google; היא אינה נדרשת לפענוח שידור BLE."
+                "הרשאת מכשירים קרובים פעילה. עדיין אין נתוני סוללה שמורים — לחץ על בדיקת Bluetooth והשאר את האוזניות מחוברות.\\n" +
+                    if (enabled) "גישה להתראות פעילה." else "גישה להתראות היא אופציונלית בלבד."
         }
     }
 
