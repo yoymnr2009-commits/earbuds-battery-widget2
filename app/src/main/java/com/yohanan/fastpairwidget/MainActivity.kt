@@ -28,8 +28,8 @@ class MainActivity : AppCompatActivity() {
         size.progress = (prefs.getInt("ring_scale", 100) - 70).coerceIn(0, 60)
 
         fun refreshLabels() {
-            transparencyValue.text = "${transparency.progress + 20}% אטימות"
-            sizeValue.text = "${size.progress + 70}%"
+            transparencyValue.text = "\${transparency.progress + 20}% אטימות"
+            sizeValue.text = "\${size.progress + 70}%"
         }
         refreshLabels()
         val listener = object : SeekBar.OnSeekBarChangeListener {
@@ -53,13 +53,26 @@ class MainActivity : AppCompatActivity() {
             updateStatusText()
         }
     }
-    override fun onResume() { super.onResume(); if (::tvStatus.isInitialized) updateStatusText() }
+
+    override fun onResume() {
+        super.onResume()
+        if (::tvStatus.isInitialized) updateStatusText()
+    }
+
     private fun updateStatusText() {
         val enabled = NotificationManagerCompat.getEnabledListenerPackages(this).contains(packageName)
         val state = BatteryStore.load(this)
-        tvStatus.text = if (enabled) {
-            "הרשאה פעילה!\n${state.deviceName}\nימין: ${format(state.rightPct)} | נרתיק: ${format(state.casePct)} | שמאל: ${format(state.leftPct)}"
-        } else "חסרה הרשאת גישה להתראות כדי לקרוא את אחוזי הסוללה מתוך Google Fast Pair."
+        val hasData = state.rightPct in 0..100 || state.casePct in 0..100 || state.leftPct in 0..100
+
+        tvStatus.text = when {
+            !enabled ->
+                "חסרה הרשאת גישה להתראות. יש להפעיל אותה כדי לקרוא נתוני סוללה מ-Google Fast Pair."
+            !hasData ->
+                "הרשאת ההתראות פעילה, אבל עדיין לא נקלטו אחוזי סוללה. חבר את האוזניות, פתח את התראת Google Fast Pair והשאר אותה מוצגת. לאחר מכן לחץ על רענון."
+            else ->
+                "התקבלו נתוני סוללה מ-Fast Pair.\\n\${state.deviceName}\\nימין: \${format(state.rightPct)} | נרתיק: \${format(state.casePct)} | שמאל: \${format(state.leftPct)}"
+        }
     }
+
     private fun format(value: Int) = if (value in 0..100) "$value%" else "--%"
 }
