@@ -2,9 +2,6 @@ package com.yohanan.fastpairwidget
 
 import android.app.PendingIntent
 import android.content.Context
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 
 data class BatteryState(
     val deviceName: String = "soundcore P41i",
@@ -13,20 +10,18 @@ data class BatteryState(
     val leftPct: Int = -1,
     val rightCharging: Boolean = false,
     val caseCharging: Boolean = false,
-    val leftCharging: Boolean = false,
-    val updatedAt: String = "--:--"
+    val leftCharging: Boolean = false
 )
 
 object BatteryStore {
     private const val PREFS = "fastpair_battery_prefs"
 
-    // שומרים את ה-PendingIntent המקורי של התראת Google כדי שלחיצה תפתח בול את "פרטי המכשיר"
+    // Keep Google's original Fast Pair notification action for the device-details screen.
     @Volatile
     var deviceDetailsIntent: PendingIntent? = null
 
     fun save(context: Context, state: BatteryState) {
-        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        prefs.edit()
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
             .putString("deviceName", state.deviceName)
             .putInt("rightPct", state.rightPct)
             .putInt("casePct", state.casePct)
@@ -34,7 +29,6 @@ object BatteryStore {
             .putBoolean("rightCharging", state.rightCharging)
             .putBoolean("caseCharging", state.caseCharging)
             .putBoolean("leftCharging", state.leftCharging)
-            .putString("updatedAt", state.updatedAt)
             .apply()
     }
 
@@ -47,10 +41,7 @@ object BatteryStore {
             leftPct = prefs.getInt("leftPct", -1),
             rightCharging = prefs.getBoolean("rightCharging", false),
             caseCharging = prefs.getBoolean("caseCharging", false),
-            leftCharging = prefs.getBoolean("leftCharging", false),
-            updatedAt = prefs.getString("updatedAt", "--:--") ?: "--:--"
+            leftCharging = prefs.getBoolean("leftCharging", false)
         )
     }
-
-    fun nowTime(): String = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
 }
