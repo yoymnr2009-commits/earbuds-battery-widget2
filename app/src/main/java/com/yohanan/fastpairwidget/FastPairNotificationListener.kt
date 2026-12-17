@@ -44,16 +44,19 @@ class FastPairNotificationListener : NotificationListenerService() {
     private fun processNotification(sbn: StatusBarNotification) {
         val notification = sbn.notification ?: return
         val extrasTexts = collectExtrasText(notification)
-        val extrasJoined = extrasTexts.joinToString(" | ")
-        val remoteTexts = if (extrasTexts.isEmpty()) collectRemoteViewsText(notification) else emptyList()
-        val texts = if (extrasTexts.isNotEmpty()) extrasTexts else remoteTexts
+        val extrasParsed = parseBatteryValues(extrasTexts)
+        val remoteTexts = if (
+            extrasParsed.right == null || extrasParsed.case == null || extrasParsed.left == null
+        ) collectRemoteViewsText(notification) else emptyList()
+        val remoteParsed = parseBatteryValues(remoteTexts)
+        val texts = extrasTexts + remoteTexts
         val joined = texts.joinToString(" | ")
 
         val relevant = listOf(
             "soundcore", "fast pair", "earbud", "headphone", "bluetooth",
             "charging case", "battery case", "right", "left", "נרתיק",
             "קופסה", "ימין", "שמאל", "אוזניה", "אוזנייה"
-        ).any { (extrasJoined + " | " + joined).contains(it, ignoreCase = true) }
+        ).any { joined.contains(it, ignoreCase = true) }
         if (!relevant) return
 
         // Keep Google's original notification action independently of parsing.
@@ -65,7 +68,11 @@ class FastPairNotificationListener : NotificationListenerService() {
         val deviceName = texts.firstOrNull { it.contains("soundcore", true) }
             ?.trim()?.take(80) ?: previous.deviceName
 
-        val parsed = parseBatteryValues(texts)
+        val parsed = ParsedBatteries(
+            right = extrasParsed.right ?: remoteParsed.right,
+            case = extrasParsed.case ?: remoteParsed.case,
+            left = extrasParsed.left ?: remoteParsed.left
+        )
         if (!parsed.any()) {
             FastPairBatteryWidgetProvider.updateAllWidgets(this)
             return
