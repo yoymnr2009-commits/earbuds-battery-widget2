@@ -31,6 +31,7 @@ class BluetoothDiagnostics(private val context: Context) {
 
         val lines = linkedSetOf<String>()
         val targetName = Regex("soundcore|P41i|A3937", RegexOption.IGNORE_CASE)
+        val targetAddresses = mutableSetOf<String>()
         val fastPairUuid = ParcelUuid.fromString("0000fe2c-0000-1000-8000-00805f9b34fb")
         var finished = false
 
@@ -39,6 +40,7 @@ class BluetoothDiagnostics(private val context: Context) {
             adapter.bondedDevices.orEmpty().forEach { device ->
                 val name = try { device.name ?: "ללא שם" } catch (_: SecurityException) { "ללא הרשאה" }
                 if (targetName.containsMatchIn(name)) {
+                    try { targetAddresses.add(device.address.uppercase()) } catch (_: Exception) {}
                     val uuids = try {
                         device.uuids?.joinToString { it.uuid.toString() } ?: "לא נשמרו UUID"
                     } catch (_: Exception) { "לא ניתן לקרוא UUID" }
@@ -78,13 +80,18 @@ class BluetoothDiagnostics(private val context: Context) {
                 val serviceUuids = record.serviceUuids.orEmpty()
                 val isFastPair = serviceUuids.contains(fastPairUuid) ||
                     record.getServiceData(fastPairUuid) != null
-                if (!targetName.containsMatchIn(name) && !isFastPair) return
+                val address = try { result.device.address.uppercase() } catch (_: Exception) { "" }
+                val matchesTarget = targetName.containsMatchIn(name) || address in targetAddresses
+                // Never accept an arbitrary Fast Pair advertisement: it must match the paired P41i.
+                if (!matchesTarget || !isFastPair) return
 
                 val entry = buildString {
                     append("BLE: ")
                     append(if (name.isBlank()) "שם לא מפורסם" else name)
                     append(" | RSSI: ")
                     append(result.rssi)
+                    append(" dBm | כתובת: ")
+                    append(address)
                     append(" dBm")
                     if (serviceUuids.isNotEmpty()) {
                         append("\n  Service UUIDs: ")
@@ -166,7 +173,9 @@ class BluetoothDiagnostics(private val context: Context) {
             val length = (field ushr 4) and 0x0F
             val type = field and 0x0F
             if (length == 0 || offset + length > data.size) return null
-            if ((type == 0x3 || type == 0x4) && length in 1..3) {
+            // The Fast Pair specification defines exactly three positions: left, right, case.
+            // Accept only a complete 3-byte battery field; partial fields are ambiguous. 
+            if ((type == 0x3 || type == 0x4) && length == 3) {
                 fun level(index: Int): Int {
                     if (index >= length) return -1
                     val raw = data[offset + index].toInt() and 0xFF
