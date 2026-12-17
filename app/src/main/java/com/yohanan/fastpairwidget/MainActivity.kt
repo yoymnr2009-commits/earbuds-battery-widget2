@@ -117,15 +117,15 @@ class MainActivity : AppCompatActivity() {
         val hasData = state.rightPct in 0..100 || state.casePct in 0..100 || state.leftPct in 0..100
 
         tvStatus.text = when {
-            !enabled ->
-                "חסרה הרשאת גישה להתראות. יש להפעיל אותה כדי לקרוא נתוני Fast Pair."
-            !hasData ->
-                "ההרשאה פעילה, אך עדיין לא נקלטו אחוזי סוללה."
-            else ->
-                "נתוני סוללה אחרונים מ-Fast Pair.\n" + state.deviceName +
-                    "\nימין: " + format(state.rightPct) +
+            hasData ->
+                "נתוני סוללה נקלטו משידור Bluetooth LE של Fast Pair.\\n" + state.deviceName +
+                    "\\nימין: " + format(state.rightPct) +
                     " | נרתיק: " + format(state.casePct) +
-                    " | שמאל: " + format(state.leftPct)
+                    " | שמאל: " + format(state.leftPct) +
+                    if (enabled) "\\nגישה להתראות פעילה." else "\\nגישה להתראות אינה פעילה (אופציונלית)."
+            else ->
+                "עדיין אין נתוני סוללה שמורים. אשר הרשאת מכשירים קרובים והפעל סריקת Bluetooth.\\n" +
+                    if (enabled) "גישה להתראות פעילה." else "גישה להתראות משמשת רק לזיהוי פעולות ההתראה של Google; היא אינה נדרשת לפענוח שידור BLE."
         }
     }
 
