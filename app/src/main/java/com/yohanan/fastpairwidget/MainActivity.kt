@@ -28,8 +28,8 @@ class MainActivity : AppCompatActivity() {
         size.progress = (prefs.getInt("ring_scale", 100) - 70).coerceIn(0, 60)
 
         fun refreshLabels() {
-            transparencyValue.text = "\${transparency.progress + 20}% אטימות"
-            sizeValue.text = "\${size.progress + 70}%"
+            transparencyValue.text = (transparency.progress + 20).toString() + "% אטימות"
+            sizeValue.text = (size.progress + 70).toString() + "%"
         }
         refreshLabels()
         val listener = object : SeekBar.OnSeekBarChangeListener {
@@ -70,9 +70,12 @@ class MainActivity : AppCompatActivity() {
             !hasData ->
                 "הרשאת ההתראות פעילה, אבל עדיין לא נקלטו אחוזי סוללה. חבר את האוזניות, פתח את התראת Google Fast Pair והשאר אותה מוצגת. לאחר מכן לחץ על רענון."
             else ->
-                "התקבלו נתוני סוללה מ-Fast Pair.\\n\${state.deviceName}\\nימין: \${format(state.rightPct)} | נרתיק: \${format(state.casePct)} | שמאל: \${format(state.leftPct)}"
+                "התקבלו נתוני סוללה מ-Fast Pair.\n" + state.deviceName +
+                    "\nימין: " + format(state.rightPct) +
+                    " | נרתיק: " + format(state.casePct) +
+                    " | שמאל: " + format(state.leftPct)
         }
     }
 
-    private fun format(value: Int) = if (value in 0..100) "$value%" else "--%"
+    private fun format(value: Int) = if (value in 0..100) value.toString() + "%" else "--%"
 }
