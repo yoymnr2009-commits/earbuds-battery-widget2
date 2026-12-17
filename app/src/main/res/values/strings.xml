@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">סוללת אוזניות</string>
+    <string name="widget_name">מכשירים - סוללת אוזניות</string>
+    <string name="widget_desc">מציג את טבעות הסוללה של ימין, נרתיק ושמאל ופותח את פרטי המכשיר בלחיצה</string>
+</resources>
