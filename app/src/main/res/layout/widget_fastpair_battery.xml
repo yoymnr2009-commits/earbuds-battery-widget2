@@ -1,161 +1,38 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:id="@+id/widget_root"
-    android:layout_width="match_parent"
-    android:layout_height="wrap_content"
-    android:background="@drawable/widget_bg"
-    android:layoutDirection="rtl"
-    android:orientation="vertical"
-    android:padding="14dp">
-
-    <!-- שורת כותרת כמו בהתראה של Google -->
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:gravity="center_vertical"
-        android:orientation="horizontal">
-
-        <FrameLayout
-            android:layout_width="38dp"
-            android:layout_height="38dp"
-            android:background="@drawable/icon_badge_bg"
-            android:padding="8dp">
-
-            <ImageView
-                android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                android:contentDescription="מכשירים"
-                android:src="@drawable/ic_headphones" />
-        </FrameLayout>
-
-        <LinearLayout
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="10dp"
-            android:layout_weight="1"
-            android:orientation="vertical">
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal">
-
-                <TextView
-                    android:id="@+id/tv_header_title"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="מכשירים"
-                    android:textColor="#F8FAFC"
-                    android:textSize="14sp"
-                    android:textStyle="bold" />
-
-                <TextView
-                    android:id="@+id/tv_time"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="8dp"
-                    android:text="--:--"
-                    android:textColor="#CCF8FAFC"
-                    android:textSize="12sp" />
-            </LinearLayout>
-
-            <TextView
-                android:id="@+id/tv_device_name"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:ellipsize="end"
-                android:maxLines="1"
-                android:text="soundcore P41i"
-                android:textColor="#EBF8FAFC"
-                android:textSize="13sp" />
+    android:id="@+id/widget_root" android:layout_width="match_parent"
+    android:layout_height="wrap_content" android:background="@drawable/widget_bg"
+    android:layoutDirection="rtl" android:orientation="vertical" android:padding="12dp">
+    <TextView android:id="@+id/tv_device_name" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:gravity="center"
+        android:ellipsize="end" android:maxLines="1" android:text="soundcore P41i"
+        android:textColor="#F8FAFC" android:textSize="15sp" android:textStyle="bold" />
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_marginTop="8dp" android:baselineAligned="false"
+        android:gravity="center" android:orientation="horizontal">
+        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content"
+            android:layout_weight="1" android:gravity="center_horizontal" android:orientation="vertical">
+            <ImageView android:id="@+id/img_ring_right" android:layout_width="76dp"
+                android:layout_height="76dp" android:contentDescription="סוללת אוזנייה ימנית"/>
+            <TextView android:id="@+id/tv_right_pct" android:layout_width="wrap_content"
+                android:layout_height="wrap_content" android:layout_marginTop="4dp"
+                android:gravity="center" android:text="ימין:\n--%" android:textColor="#F8FAFC" android:textSize="12sp"/>
         </LinearLayout>
-    </LinearLayout>
-
-    <!-- 3 טבעות הסוללה -->
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="12dp"
-        android:baselineAligned="false"
-        android:gravity="center"
-        android:orientation="horizontal">
-
-        <!-- ימין -->
-        <LinearLayout
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:gravity="center_horizontal"
-            android:orientation="vertical">
-
-            <ImageView
-                android:id="@+id/img_ring_right"
-                android:layout_width="76dp"
-                android:layout_height="76dp"
-                android:contentDescription="סוללת אוזנייה ימנית" />
-
-            <TextView
-                android:id="@+id/tv_right_pct"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:gravity="center"
-                android:text="ימין:
---%"
-                android:textColor="#F8FAFC"
-                android:textSize="12sp" />
+        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content"
+            android:layout_weight="1" android:gravity="center_horizontal" android:orientation="vertical">
+            <ImageView android:id="@+id/img_ring_case" android:layout_width="76dp"
+                android:layout_height="76dp" android:contentDescription="סוללת נרתיק טעינה"/>
+            <TextView android:id="@+id/tv_case_pct" android:layout_width="wrap_content"
+                android:layout_height="wrap_content" android:layout_marginTop="4dp"
+                android:gravity="center" android:text="נרתיק טעינה:\n--%" android:textColor="#F8FAFC" android:textSize="12sp"/>
         </LinearLayout>
-
-        <!-- נרתיק טעינה -->
-        <LinearLayout
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:gravity="center_horizontal"
-            android:orientation="vertical">
-
-            <ImageView
-                android:id="@+id/img_ring_case"
-                android:layout_width="76dp"
-                android:layout_height="76dp"
-                android:contentDescription="סוללת נרתיק טעינה" />
-
-            <TextView
-                android:id="@+id/tv_case_pct"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:gravity="center"
-                android:text="נרתיק טעינה:
---%"
-                android:textColor="#F8FAFC"
-                android:textSize="12sp" />
-        </LinearLayout>
-
-        <!-- שמאל -->
-        <LinearLayout
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:gravity="center_horizontal"
-            android:orientation="vertical">
-
-            <ImageView
-                android:id="@+id/img_ring_left"
-                android:layout_width="76dp"
-                android:layout_height="76dp"
-                android:contentDescription="סוללת אוזנייה שמאלית" />
-
-            <TextView
-                android:id="@+id/tv_left_pct"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:gravity="center"
-                android:text="שמאל:
---%"
-                android:textColor="#F8FAFC"
-                android:textSize="12sp" />
+        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content"
+            android:layout_weight="1" android:gravity="center_horizontal" android:orientation="vertical">
+            <ImageView android:id="@+id/img_ring_left" android:layout_width="76dp"
+                android:layout_height="76dp" android:contentDescription="סוללת אוזנייה שמאלית"/>
+            <TextView android:id="@+id/tv_left_pct" android:layout_width="wrap_content"
+                android:layout_height="wrap_content" android:layout_marginTop="4dp"
+                android:gravity="center" android:text="שמאל:\n--%" android:textColor="#F8FAFC" android:textSize="12sp"/>
         </LinearLayout>
     </LinearLayout>
 </LinearLayout>
