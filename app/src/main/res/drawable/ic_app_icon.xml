@@ -1,20 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
-<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-    <path android:fillColor="#06143D" android:pathData="M18,0h72a18,18 0,0 1,18 18v72a18,18 0,0 1,-18 18h-72a18,18 0,0 1,-18 -18v-72a18,18 0,0 1,18 -18z"/>
-    <path android:fillColor="#00000000" android:strokeColor="#00CFFF" android:strokeWidth="3.2" android:strokeLineCap="round" android:pathData="M24,82C8,66 9,42 25,27"/>
-    <path android:fillColor="#00000000" android:strokeColor="#45F05C" android:strokeWidth="3.2" android:strokeLineCap="round" android:pathData="M84,82C100,66 99,42 83,27"/>
-    <path android:fillColor="#00000000" android:strokeColor="#00A9FF" android:strokeWidth="1.4" android:strokeLineCap="round" android:pathData="M18,77C5,59 13,35 30,22"/>
-    <path android:fillColor="#00000000" android:strokeColor="#9BFF35" android:strokeWidth="1.4" android:strokeLineCap="round" android:pathData="M90,77C103,59 95,35 78,22"/>
-    <path android:fillColor="#F7FAFF" android:pathData="M31,18C24,18 19,23 19,30c0,7 5,12 12,12 6,0 11,-5 11,-12 0,-7 -5,-12 -11,-12z"/>
-    <path android:fillColor="#DCE8FF" android:pathData="M36,35c4,1 7,4 7,8v17c0,4 -3,7 -7,7s-7,-3 -7,-7V45c0,-5 2,-8 7,-10z"/>
-    <path android:fillColor="#142448" android:pathData="M25,23c3,-3 8,-2 11,1l4,4 -6,6 -9,-8z"/>
-    <path android:fillColor="#F7FAFF" android:pathData="M77,18c7,0 12,5 12,12 0,7 -5,12 -12,12 -6,0 -11,-5 -11,-12 0,-7 5,-12 11,-12z"/>
-    <path android:fillColor="#DCE8FF" android:pathData="M72,35c-4,1 -7,4 -7,8v17c0,4 3,7 7,7s7,-3 7,-7V45c0,-5 -2,-8 -7,-10z"/>
-    <path android:fillColor="#142448" android:pathData="M83,23c-3,-3 -8,-2 -11,1l-4,4 6,6 9,-8z"/>
-    <path android:fillColor="#D9E6FF" android:pathData="M24,66c0,-7 5,-12 12,-12h36c7,0 12,5 12,12v5H24z"/>
-    <path android:fillColor="#849BC7" android:pathData="M29,65c0,-4 3,-7 7,-7h12v9H29zM60,58h12c4,0 7,3 7,7v2H60z"/>
-    <path android:fillColor="#F8FBFF" android:pathData="M17,69c0,-4 3,-7 7,-7h60c4,0 7,3 7,7v20c0,6 -5,10 -11,10H28c-6,0 -11,-4 -11,-10z"/>
-    <path android:fillColor="#C9D9F5" android:pathData="M17,69c0,-4 3,-7 7,-7h60c4,0 7,3 7,7v5H17z"/>
-    <path android:fillColor="#AFC4EA" android:pathData="M18,75h72v2H18z"/>
-    <path android:fillColor="#35E9C2" android:pathData="M51,84a3,3 0,1 0,6 0a3,3 0,1 0,-6 0z"/>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#101827" android:pathData="M18,0h72a18,18 0,0 1,18 18v72a18,18 0,0 1,-18 18h-72a18,18 0,0 1,-18 -18v-72a18,18 0,0 1,18 -18z"/>
+    <path android:fillColor="#00000000" android:strokeColor="#35D66F" android:strokeWidth="7" android:strokeLineCap="round" android:pathData="M54,10 A44,44 0,0 1,94,36"/>
+    <path android:fillColor="#00000000" android:strokeColor="#D8E33B" android:strokeWidth="7" android:strokeLineCap="round" android:pathData="M98,47 A44,44 0,0 1,83,86"/>
+    <path android:fillColor="#00000000" android:strokeColor="#FF9F32" android:strokeWidth="7" android:strokeLineCap="round" android:pathData="M73,94 A44,44 0,0 1,25,88"/>
+    <path android:fillColor="#00000000" android:strokeColor="#F04445" android:strokeWidth="7" android:strokeLineCap="round" android:pathData="M16,78 A44,44 0,0 1,13,40"/>
+    <path android:fillColor="#F7FAFC" android:pathData="M30,25c-7,0 -12,5 -12,12 0,7 5,12 12,12 6,0 10,-4 10,-10v-4c0,-6 -4,-10 -10,-10z"/>
+    <path android:fillColor="#F7FAFC" android:pathData="M26,44h10v25c0,4 -2,7 -5,7s-5,-3 -5,-7z"/>
+    <path android:fillColor="#F7FAFC" android:pathData="M78,25c7,0 12,5 12,12 0,7 -5,12 -12,12 -6,0 -10,-4 -10,-10v-4c0,-6 4,-10 10,-10z"/>
+    <path android:fillColor="#F7FAFC" android:pathData="M72,44h10v25c0,4 -2,7 -5,7s-5,-3 -5,-7z"/>
+    <path android:fillColor="#8FA3B8" android:pathData="M22,34c2,-4 5,-6 8,-6 3,0 5,1 7,4 -5,-1 -8,1 -11,5zM71,32c2,-3 4,-4 7,-4 3,0 6,2 8,6l-4,3c-3,-4 -6,-5 -11,-5z"/>
 </vector>
