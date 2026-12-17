@@ -17,6 +17,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var tvBluetoothDiagnostic: TextView
     private lateinit var btnBluetoothDiagnostic: Button
     private val prefs by lazy { getSharedPreferences("widget_appearance", MODE_PRIVATE) }
+    private val trackingPrefs by lazy { getSharedPreferences("live_tracking", MODE_PRIVATE) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -65,31 +66,33 @@ class MainActivity : AppCompatActivity() {
             FastPairBatteryWidgetProvider.updateAllWidgets(this)
             updateStatusText()
         }
-        btnBluetoothDiagnostic.setOnClickListener { requestBluetoothPermissionAndScan() }
+        btnBluetoothDiagnostic.setOnClickListener {
+            if (trackingPrefs.getBoolean("active", false)) stopLiveTracking()
+            else requestPermissionsAndStartTracking()
+        }
+        refreshTrackingControls()
     }
 
     override fun onResume() {
         super.onResume()
-        if (::tvStatus.isInitialized) updateStatusText()
+        if (::tvStatus.isInitialized) {
+            refreshTrackingControls()
+            updateStatusText()
+        }
     }
 
-    private fun requestBluetoothPermissionAndScan() {
-        val permissions = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            arrayOf(
-                Manifest.permission.BLUETOOTH_SCAN,
-                Manifest.permission.BLUETOOTH_CONNECT
-            )
-        } else {
-            arrayOf(Manifest.permission.ACCESS_FINE_LOCATION)
-        }
-        val missing = permissions.filter {
-            checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED
-        }
+    private fun requestPermissionsAndStartTracking() {
+        val required = mutableListOf(
+            Manifest.permission.BLUETOOTH_SCAN,
+            Manifest.permission.BLUETOOTH_CONNECT
+        )
+        if (Build.VERSION.SDK_INT >= 33) required.add(Manifest.permission.POST_NOTIFICATIONS)
+        val missing = required.filter { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
         if (missing.isNotEmpty()) {
-            requestPermissions(missing.toTypedArray(), REQUEST_BLUETOOTH_PERMISSIONS)
+            requestPermissions(missing.toTypedArray(), REQUEST_TRACKING_PERMISSIONS)
             return
         }
-        runBluetoothScan()
+        startLiveTracking()
     }
 
     override fun onRequestPermissionsResult(
@@ -98,24 +101,43 @@ class MainActivity : AppCompatActivity() {
         grantResults: IntArray
     ) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode == REQUEST_BLUETOOTH_PERMISSIONS) {
-            if (grantResults.isNotEmpty() && grantResults.all { it == PackageManager.PERMISSION_GRANTED }) {
-                runBluetoothScan()
-            } else {
-                tvBluetoothDiagnostic.text = "לא ניתנה הרשאת Nearby devices. בלי ההרשאה אי אפשר לבדוק את שידורי Bluetooth."
-            }
+        if (requestCode == REQUEST_TRACKING_PERMISSIONS) {
+            val bluetoothGranted = permissions.indices.all { index ->
+                permissions[index] == Manifest.permission.POST_NOTIFICATIONS ||
+                    (index < grantResults.size && grantResults[index] == PackageManager.PERMISSION_GRANTED)
+            } && checkSelfPermission(Manifest.permission.BLUETOOTH_SCAN) == PackageManager.PERMISSION_GRANTED &&
+                checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED
+            if (bluetoothGranted) startLiveTracking()
+            else tvBluetoothDiagnostic.text = "נדרשות הרשאות Bluetooth כדי להפעיל מעקב חי. הרשאת התראות מאפשרת לראות את מצב המעקב."
         }
     }
 
-    private fun runBluetoothScan() {
-        btnBluetoothDiagnostic.isEnabled = false
-        tvBluetoothDiagnostic.text =
-            "בודק מכשירים משויכים וסורק שידורי Bluetooth LE למשך 20 שניות. השאר את האוזניות מחוברות ופתח את הקופסה."
-        BluetoothDiagnostics(this).scan { result ->
-            tvBluetoothDiagnostic.text = result
-            btnBluetoothDiagnostic.isEnabled = true
-            updateStatusText()
+    private fun startLiveTracking() {
+        try {
+            val intent = Intent(this, FastPairTrackingService::class.java).setAction(FastPairTrackingService.ACTION_START)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(intent) else startService(intent)
+            trackingPrefs.edit().putBoolean("active", true).apply()
+            tvBluetoothDiagnostic.text = "המעקב החי הופעל. השאר את Bluetooth פעיל; הנתונים והווידג׳ט יתעדכנו בכל שידור סוללה שייקלט."
+        } catch (e: Exception) {
+            tvBluetoothDiagnostic.text = "לא ניתן להפעיל מעקב חי: ${e.javaClass.simpleName}"
         }
+        refreshTrackingControls()
+        updateStatusText()
+    }
+
+    private fun stopLiveTracking() {
+        try {
+            startService(Intent(this, FastPairTrackingService::class.java).setAction(FastPairTrackingService.ACTION_STOP))
+        } catch (_: Exception) {}
+        trackingPrefs.edit().putBoolean("active", false).apply()
+        tvBluetoothDiagnostic.text = "המעקב החי הופסק."
+        refreshTrackingControls()
+        updateStatusText()
+    }
+
+    private fun refreshTrackingControls() {
+        val active = trackingPrefs.getBoolean("active", false)
+        btnBluetoothDiagnostic.text = if (active) "עצירת המעקב החי" else "הפעלת מעקב סוללה חי"
     }
 
     private fun updateStatusText() {
@@ -123,28 +145,26 @@ class MainActivity : AppCompatActivity() {
         val nearbyGranted = Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
             (checkSelfPermission(Manifest.permission.BLUETOOTH_SCAN) == PackageManager.PERMISSION_GRANTED &&
              checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED)
+        val active = trackingPrefs.getBoolean("active", false)
         val state = BatteryStore.load(this)
         val hasData = state.rightPct in 0..100 || state.casePct in 0..100 || state.leftPct in 0..100
-
         tvStatus.text = when {
+            active ->
+                "מעקב Bluetooth חי פעיל. הנתונים מתעדכנים כאשר האוזניות משדרות נתוני Fast Pair.\n" +
+                    "ימין: ${format(state.rightPct)} | נרתיק: ${format(state.casePct)} | שמאל: ${format(state.leftPct)}"
             hasData ->
-                "נתוני סוללה נקלטו משידור Bluetooth LE של Fast Pair.\\n" + state.deviceName +
-                    "\\nימין: " + format(state.rightPct) +
-                    " | נרתיק: " + format(state.casePct) +
-                    " | שמאל: " + format(state.leftPct) +
-                    if (enabled) "\\nגישה להתראות פעילה." else "\\nגישה להתראות אינה פעילה (אופציונלית)."
+                "נשמרו נתוני סוללה אחרונים של ${state.deviceName}.\n" +
+                    "ימין: ${format(state.rightPct)} | נרתיק: ${format(state.casePct)} | שמאל: ${format(state.leftPct)}"
             !nearbyGranted ->
-                "חסרה הרשאת מכשירים קרובים (Nearby devices). אפשר להפעיל אותה דרך הרשאות האפליקציה.\\n" +
-                    "גישה להתראות היא אופציונלית ואינה נדרשת לפענוח BLE."
+                "חסרה הרשאת מכשירים קרובים (Nearby devices). יש לאפשר אותה כדי להפעיל מעקב חי."
             else ->
-                "הרשאת מכשירים קרובים פעילה. עדיין אין נתוני סוללה שמורים — לחץ על בדיקת Bluetooth והשאר את האוזניות מחוברות.\\n" +
-                    if (enabled) "גישה להתראות פעילה." else "גישה להתראות היא אופציונלית בלבד."
-        }
+                "המעקב החי כבוי. הפעל אותו כדי לקבל עדכונים משידורי Bluetooth LE של Fast Pair."
+        } + if (enabled) "\nגישה להתראות פעילה." else "\nגישה להתראות של Google אופציונלית ומשמשת לפתיחת פרטי המכשיר."
     }
 
     private fun format(value: Int) = if (value in 0..100) value.toString() + "%" else "--%"
 
     companion object {
-        private const val REQUEST_BLUETOOTH_PERMISSIONS = 4102
+        private const val REQUEST_TRACKING_PERMISSIONS = 4102
     }
 }
