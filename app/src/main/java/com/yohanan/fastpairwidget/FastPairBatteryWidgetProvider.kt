@@ -7,7 +7,6 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
-import android.provider.Settings
 import android.widget.RemoteViews
 import android.widget.Toast
 
@@ -34,9 +33,7 @@ class FastPairBatteryWidgetProvider : AppWidgetProvider() {
             val intent = Intent(context, FastPairTrackingService::class.java).setAction(FastPairTrackingService.ACTION_START)
             if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) context.startForegroundService(intent)
             else context.startService(intent)
-        } catch (_: Exception) {
-            // Explicit start in the app remains available if Android blocks this background start.
-        }
+        } catch (_: Exception) {}
     }
 
     override fun onAppWidgetOptionsChanged(context: Context, manager: AppWidgetManager, id: Int, newOptions: Bundle) {
@@ -46,22 +43,19 @@ class FastPairBatteryWidgetProvider : AppWidgetProvider() {
 
     override fun onReceive(context: Context, intent: Intent) {
         super.onReceive(context, intent)
-        if (intent.action == ACTION_OPEN_DETAILS) {
-            openDeviceDetails(context)
-        }
+        if (intent.action == ACTION_OPEN_DETAILS) openDeviceDetails(context)
     }
 
     private fun openDeviceDetails(context: Context) {
-        // Refresh active Google notifications on every tap. The listener may have
-        // received a Fast Pair notification after the app was last opened.
+        // Refresh from Google's currently active notifications before opening.
         FastPairNotificationListener.refreshFromActiveNotifications()
 
-        // Google's original notification PendingIntent is the only reliable route
-        // to its private Fast Pair device-details surface.
-        val cached = BatteryStore.deviceDetailsIntent
-        if (cached != null) {
+        val originalGoogleAction = BatteryStore.deviceDetailsIntent
+        if (originalGoogleAction != null) {
             try {
-                cached.send()
+                // Send Google's original content PendingIntent, exactly as if its
+                // notification had been tapped by the user.
+                originalGoogleAction.send()
                 return
             } catch (_: PendingIntent.CanceledException) {
                 BatteryStore.deviceDetailsIntent = null
@@ -70,29 +64,17 @@ class FastPairBatteryWidgetProvider : AppWidgetProvider() {
             }
         }
 
-        // No Google notification action is currently available. Open Google settings
-        // rather than sending the user to generic Bluetooth settings. Android/Google
-        // do not expose a public deep link to the private Saved Devices detail page.
+        // Never send the user to unrelated Android settings as a fake fallback.
         Toast.makeText(
             context,
-            "כדי למצוא את האוזניות: Google > כל השירותים > מכשירים > מכשירים שמורים",
+            "לא נמצאה פעולת הפתיחה של Google. ודא שגישה להתראות מופעלת ושהתראת Fast Pair זמינה.",
             Toast.LENGTH_LONG
         ).show()
-        val googleSettings = Intent().setClassName(
-            "com.android.settings",
-            "com.android.settings.Settings\$GoogleSettingsActivity"
-        ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-        try {
-            context.startActivity(googleSettings)
-        } catch (_: Exception) {
-            context.startActivity(
-                Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            )
-        }
     }
 
     companion object {
         const val ACTION_OPEN_DETAILS = "com.yohanan.fastpairwidget.ACTION_OPEN_DETAILS"
+
         fun updateAllWidgets(context: Context) {
             val manager = AppWidgetManager.getInstance(context)
             val ids = manager.getAppWidgetIds(ComponentName(context, FastPairBatteryWidgetProvider::class.java))
@@ -108,11 +90,8 @@ class FastPairBatteryWidgetProvider : AppWidgetProvider() {
             val width = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 250)
             val height = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 135)
 
-            val layout = if (width < 220 || height < 120) {
-                R.layout.widget_fastpair_compact
-            } else {
-                R.layout.widget_fastpair_battery
-            }
+            val layout = if (width < 220 || height < 120) R.layout.widget_fastpair_compact
+                else R.layout.widget_fastpair_battery
             val views = RemoteViews(context.packageName, layout)
             views.setTextViewText(R.id.tv_device_name, state.deviceName)
             views.setFloat(R.id.widget_root, "setAlpha", opacity)
@@ -128,10 +107,7 @@ class FastPairBatteryWidgetProvider : AppWidgetProvider() {
                     RingRenderer.Kind.CASE -> state.caseCharging
                     RingRenderer.Kind.LEFT_BUD -> state.leftCharging
                 }
-                views.setImageViewBitmap(
-                    viewId,
-                    RingRenderer.drawRing(pct, charging, kind, thicknessLevel = thicknessLevel)
-                )
+                views.setImageViewBitmap(viewId, RingRenderer.drawRing(pct, charging, kind, thicknessLevel = thicknessLevel))
             }
             views.setTextViewText(R.id.tv_right_pct, "ימין: ${formatPct(state.rightPct)}")
             views.setTextViewText(R.id.tv_case_pct, "נרתיק: ${formatPct(state.casePct)}")
