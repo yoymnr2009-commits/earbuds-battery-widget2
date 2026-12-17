@@ -7,7 +7,6 @@ import android.app.Service
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.le.BluetoothLeScanner
 import android.bluetooth.le.ScanCallback
-import android.bluetooth.le.ScanFilter
 import android.bluetooth.le.ScanResult
 import android.bluetooth.le.ScanSettings
 import android.content.Intent
@@ -67,7 +66,8 @@ class FastPairTrackingService : Service() {
                 results.forEach(::handleResult)
             }
             override fun onScanFailed(errorCode: Int) {
-                updateNotificationText("סריקת Bluetooth נכשלה ($errorCode)")
+                updateNotificationText("סריקת Bluetooth נכשלה (קוד $errorCode)")
+                getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean("active", false).apply()
             }
         }
         scanCallback = callback
@@ -76,10 +76,13 @@ class FastPairTrackingService : Service() {
                 .setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY)
                 .setReportDelay(0)
                 .build()
-            val filters = listOf(ScanFilter.Builder().setServiceUuid(fastPairUuid).build())
-            activeScanner.startScan(filters, settings, callback)
+            // Do not filter by advertised service UUID: some Fast Pair devices
+            // include FE2C as Service Data without listing it in the UUID list.
+            // A service-UUID scan filter silently drops those battery packets.
+            activeScanner.startScan(null, settings, callback)
             getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean("active", true).apply()
-            updateNotification(BatteryStore.load(this))
+            updateNotificationText("המעקב פעיל — ממתין לשידור סוללה מהאוזניות")
+            FastPairBatteryWidgetProvider.updateAllWidgets(this)
         } catch (e: SecurityException) {
             scanCallback = null
             updateNotificationText("חסרה הרשאת מכשירים קרובים")
