@@ -81,7 +81,7 @@ class FastPairTrackingService : Service() {
             // A service-UUID scan filter silently drops those battery packets.
             activeScanner.startScan(null, settings, callback)
             getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean("active", true).apply()
-            updateNotificationText("המעקב פעיל — ממתין לשידור סוללה מהאוזניות")
+            updateNotificationText("הסריקה פעילה — פתח את מכסה הקופסה כדי לקבל את שידור הסוללה")
             FastPairBatteryWidgetProvider.updateAllWidgets(this)
         } catch (e: SecurityException) {
             scanCallback = null
@@ -107,10 +107,12 @@ class FastPairTrackingService : Service() {
         val name = try { result.device.name ?: record.deviceName ?: "" }
             catch (_: SecurityException) { record.deviceName ?: "" }
         val address = try { result.device.address.uppercase() } catch (_: Exception) { "" }
-        val matchesTarget = targetName.containsMatchIn(name) || address in targetAddresses
-        if (!matchesTarget) return
-
+        // Parse a valid Fast Pair battery frame first. Some buds rotate their BLE
+        // address and omit their local name; allow the sole paired Soundcore target.
         val battery = parseBattery(data) ?: return
+        val matchesTarget = targetName.containsMatchIn(name) || address in targetAddresses ||
+            targetAddresses.size == 1
+        if (!matchesTarget) return
         val old = BatteryStore.load(this)
         val discoveredName = when {
             targetName.containsMatchIn(name) -> name
