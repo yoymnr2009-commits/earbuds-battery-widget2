@@ -1,39 +1,39 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:gravity="center"
-    android:layoutDirection="rtl"
-    android:orientation="vertical"
-    android:padding="24dp">
-
-    <TextView
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:text="ווידג'ט סוללה - Fast Pair"
-        android:textSize="22sp"
-        android:textStyle="bold" />
-
-    <TextView
-        android:id="@+id/tv_status"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="12dp"
-        android:gravity="center"
-        android:textSize="15sp" />
-
-    <Button
-        android:id="@+id/btn_grant_access"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="20dp"
-        android:text="פתיחת הרשאת גישה להתראות" />
-
-    <Button
-        android:id="@+id/btn_refresh"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="10dp"
-        android:text="רענון הווידג'ט עכשיו" />
-
-</LinearLayout>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent" android:fillViewport="true">
+    <LinearLayout
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:gravity="center_horizontal" android:layoutDirection="rtl"
+        android:orientation="vertical" android:padding="24dp">
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:text="סוללת אוזניות" android:textSize="24sp" android:textStyle="bold" />
+        <TextView android:id="@+id/tv_status" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:layout_marginTop="12dp"
+            android:gravity="center" android:textSize="15sp" />
+        <Button android:id="@+id/btn_grant_access" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:layout_marginTop="16dp"
+            android:text="פתיחת הרשאת גישה להתראות" />
+        <Button android:id="@+id/btn_refresh" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:layout_marginTop="8dp"
+            android:text="רענון הווידג'ט עכשיו" />
+        <View android:layout_width="match_parent" android:layout_height="1dp"
+            android:layout_marginTop="22dp" android:layout_marginBottom="18dp" android:background="#44888888" />
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:text="התאמת מראה הווידג'ט" android:textSize="19sp" android:textStyle="bold" />
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="16dp" android:text="שקיפות הווידג'ט" />
+        <TextView android:id="@+id/tv_transparency_value" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:gravity="end" android:text="85% אטימות" />
+        <SeekBar android:id="@+id/seek_transparency" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:max="80" />
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="14dp" android:text="גודל הטבעות והסמלים" />
+        <TextView android:id="@+id/tv_size_value" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:gravity="end" android:text="100%" />
+        <SeekBar android:id="@+id/seek_size" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:max="60" />
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="8dp" android:text="את ממדי הווידג'ט עצמו משנים בגרירה במסך הבית."
+            android:textSize="12sp" />
+    </LinearLayout>
+</ScrollView>

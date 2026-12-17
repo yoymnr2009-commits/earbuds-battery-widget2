@@ -10,84 +10,61 @@ import android.provider.Settings
 import android.widget.RemoteViews
 
 class FastPairBatteryWidgetProvider : AppWidgetProvider() {
-
-    override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
-        appWidgetIds.forEach { id ->
-            updateWidget(context, appWidgetManager, id)
-        }
+    override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
+        ids.forEach { updateWidget(context, manager, it) }
     }
-
     override fun onReceive(context: Context, intent: Intent) {
         super.onReceive(context, intent)
         if (intent.action == ACTION_OPEN_DETAILS) {
-            // פותחים ישירות את מסך "פרטי המכשיר" המקורי של Google Fast Pair
             val cached = BatteryStore.deviceDetailsIntent
             if (cached != null) {
-                try {
-                    cached.send()
-                    return
-                } catch (_: PendingIntent.CanceledException) {
+                try { cached.send(); return } catch (_: PendingIntent.CanceledException) {
                     BatteryStore.deviceDetailsIntent = null
                 }
             }
-            // גיבוי: פתיחת מסך ה-Bluetooth אם ההתראה נסגרה/לא בזיכרון
-            val btIntent = Intent(Settings.ACTION_BLUETOOTH_SETTINGS).apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
-            context.startActivity(btIntent)
+            context.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }
     }
-
     companion object {
         const val ACTION_OPEN_DETAILS = "com.yohanan.fastpairwidget.ACTION_OPEN_DETAILS"
-
         fun updateAllWidgets(context: Context) {
             val manager = AppWidgetManager.getInstance(context)
-            val ids = manager.getAppWidgetIds(
-                ComponentName(context, FastPairBatteryWidgetProvider::class.java)
-            )
-            ids.forEach { id -> updateWidget(context, manager, id) }
+            val ids = manager.getAppWidgetIds(ComponentName(context, FastPairBatteryWidgetProvider::class.java))
+            ids.forEach { updateWidget(context, manager, it) }
         }
-
-        private fun updateWidget(context: Context, manager: AppWidgetManager, widgetId: Int) {
+        private fun updateWidget(context: Context, manager: AppWidgetManager, id: Int) {
             val state = BatteryStore.load(context)
+            val prefs = context.getSharedPreferences("widget_appearance", Context.MODE_PRIVATE)
+            val opacity = prefs.getInt("transparency", 85).coerceIn(20, 100) / 100f
+            val scale = prefs.getInt("ring_scale", 100).coerceIn(70, 130) / 100f
             val views = RemoteViews(context.packageName, R.layout.widget_fastpair_battery)
-
             views.setTextViewText(R.id.tv_device_name, state.deviceName)
             views.setTextViewText(R.id.tv_time, state.updatedAt)
-
-            views.setImageViewBitmap(
-                R.id.img_ring_right,
-                RingRenderer.drawRing(state.rightPct, state.rightCharging, RingRenderer.Kind.RIGHT_BUD)
+            views.setFloat(R.id.widget_root, "setAlpha", opacity)
+            val parts = listOf(
+                Triple(R.id.img_ring_right, state.rightPct, RingRenderer.Kind.RIGHT_BUD),
+                Triple(R.id.img_ring_case, state.casePct, RingRenderer.Kind.CASE),
+                Triple(R.id.img_ring_left, state.leftPct, RingRenderer.Kind.LEFT_BUD)
             )
-            views.setImageViewBitmap(
-                R.id.img_ring_case,
-                RingRenderer.drawRing(state.casePct, state.caseCharging, RingRenderer.Kind.CASE)
-            )
-            views.setImageViewBitmap(
-                R.id.img_ring_left,
-                RingRenderer.drawRing(state.leftPct, state.leftCharging, RingRenderer.Kind.LEFT_BUD)
-            )
-
+            parts.forEach { (viewId, pct, kind) ->
+                val charging = when (kind) {
+                    RingRenderer.Kind.RIGHT_BUD -> state.rightCharging
+                    RingRenderer.Kind.CASE -> state.caseCharging
+                    RingRenderer.Kind.LEFT_BUD -> state.leftCharging
+                }
+                views.setImageViewBitmap(viewId, RingRenderer.drawRing(pct, charging, kind))
+                views.setFloat(viewId, "setScaleX", scale)
+                views.setFloat(viewId, "setScaleY", scale)
+            }
             views.setTextViewText(R.id.tv_right_pct, "ימין:\n${formatPct(state.rightPct)}")
             views.setTextViewText(R.id.tv_case_pct, "נרתיק טעינה:\n${formatPct(state.casePct)}")
             views.setTextViewText(R.id.tv_left_pct, "שמאל:\n${formatPct(state.leftPct)}")
-
-            // לחיצה על כל הווידג'ט פותחת את "פרטי המכשיר"
-            val clickIntent = Intent(context, FastPairBatteryWidgetProvider::class.java).apply {
-                action = ACTION_OPEN_DETAILS
-            }
-            val clickPending = PendingIntent.getBroadcast(
-                context,
-                0,
-                clickIntent,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-            )
-            views.setOnClickPendingIntent(R.id.widget_root, clickPending)
-
-            manager.updateAppWidget(widgetId, views)
+            val click = Intent(context, FastPairBatteryWidgetProvider::class.java).apply { action = ACTION_OPEN_DETAILS }
+            val pending = PendingIntent.getBroadcast(context, 0, click,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+            views.setOnClickPendingIntent(R.id.widget_root, pending)
+            manager.updateAppWidget(id, views)
         }
-
-        private fun formatPct(pct: Int): String = if (pct >= 0) "$pct%" else "--%"
+        private fun formatPct(pct: Int) = if (pct in 0..100) "$pct%" else "--%"
     }
 }
