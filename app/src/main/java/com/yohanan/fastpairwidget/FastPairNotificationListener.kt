@@ -24,27 +24,39 @@ class FastPairNotificationListener : NotificationListenerService() {
         } catch (_: Exception) {}
     }
 
+    private data class ParsedBatteries(
+        val right: Int? = null,
+        val case: Int? = null,
+        val left: Int? = null
+    ) {
+        fun any() = right != null || case != null || left != null
+    }
+
     private data class LabelAt(val position: Int, val value: String)
+    private data class PercentAt(val position: Int, val value: Int)
 
     private val labelRegex = Regex(
-        """(?<![A-Za-z])(?:charging\s+case|battery\s+case|right|left|case|cradle|box)(?![A-Za-z])|נרתיק\s*טעינה|נרתיק|קופסה|ימין|שמאל""",
+        """(?<![A-Za-z])(?:charging\s+case|battery\s+case|right(?:\s+earbud)?|left(?:\s+earbud)?|case|cradle|box)(?![A-Za-z])|נרתיק\s*טעינה|נרתיק|קופסה|אוזניה\s*ימנית|אוזנייה\s*ימנית|אוזניה\s*שמאלית|אוזנייה\s*שמאלית|ימין|שמאל""",
         RegexOption.IGNORE_CASE
     )
-    private val percentRegex = Regex("""(\d{1,3})\s*%""")
+    private val percentRegex = Regex("""(?<!\d)(\d{1,3})\s*%(?!\d)""")
 
     private fun processNotification(sbn: StatusBarNotification) {
         val notification = sbn.notification ?: return
-        val texts = collectNotificationText(notification)
+        val extrasTexts = collectExtrasText(notification)
+        val extrasJoined = extrasTexts.joinToString(" | ")
+        val remoteTexts = if (extrasTexts.isEmpty()) collectRemoteViewsText(notification) else emptyList()
+        val texts = if (extrasTexts.isNotEmpty()) extrasTexts else remoteTexts
         val joined = texts.joinToString(" | ")
+
         val relevant = listOf(
             "soundcore", "fast pair", "earbud", "headphone", "bluetooth",
             "charging case", "battery case", "right", "left", "נרתיק",
-            "קופסה", "ימין", "שמאל"
-        ).any { joined.contains(it, ignoreCase = true) }
+            "קופסה", "ימין", "שמאל", "אוזניה", "אוזנייה"
+        ).any { (extrasJoined + " | " + joined).contains(it, ignoreCase = true) }
         if (!relevant) return
 
-        // Preserve Google's original action before parsing. This action is the
-        // only public route to the exact Fast Pair device-details page.
+        // Keep Google's original notification action independently of parsing.
         val detailsAction = notification.contentIntent
             ?: notification.actions?.firstOrNull { it.actionIntent != null }?.actionIntent
         detailsAction?.let { BatteryStore.deviceDetailsIntent = it }
@@ -53,22 +65,17 @@ class FastPairNotificationListener : NotificationListenerService() {
         val deviceName = texts.firstOrNull { it.contains("soundcore", true) }
             ?.trim()?.take(80) ?: previous.deviceName
 
-        val right = extractLabeledPercent(texts, "right")
-        val case = extractLabeledPercent(texts, "case")
-        val left = extractLabeledPercent(texts, "left")
-
-        // Keep the click action even when this Android / Play services version
-        // exposes no readable battery text in the notification.
-        if (right == null && case == null && left == null) {
+        val parsed = parseBatteryValues(texts)
+        if (!parsed.any()) {
             FastPairBatteryWidgetProvider.updateAllWidgets(this)
             return
         }
 
         val updated = BatteryState(
             deviceName = deviceName,
-            rightPct = right ?: previous.rightPct,
-            casePct = case ?: previous.casePct,
-            leftPct = left ?: previous.leftPct,
+            rightPct = parsed.right ?: previous.rightPct,
+            casePct = parsed.case ?: previous.casePct,
+            leftPct = parsed.left ?: previous.leftPct,
             rightCharging = hasChargingHint(texts, listOf("ימין", "right")),
             caseCharging = hasChargingHint(texts, listOf("נרתיק", "קופסה", "case", "cradle", "box")),
             leftCharging = hasChargingHint(texts, listOf("שמאל", "left"))
@@ -77,23 +84,22 @@ class FastPairNotificationListener : NotificationListenerService() {
         FastPairBatteryWidgetProvider.updateAllWidgets(this)
     }
 
-    private fun collectNotificationText(notification: Notification): List<String> {
+    private fun collectExtrasText(notification: Notification): List<String> {
         val result = mutableListOf<String>()
-        val extras = notification.extras
-        if (extras != null) {
-            try {
-                for (key in extras.keySet()) {
-                    appendBundleValue(result, key, extras.get(key), 0)
-                }
-                extras.getCharSequenceArray(Notification.EXTRA_TEXT_LINES)
-                    ?.forEach { line ->
-                        if (!line.isNullOrBlank()) result.add(line.toString())
-                    }
-            } catch (_: Exception) {}
-        }
+        val extras = notification.extras ?: return result
+        try {
+            for (key in extras.keySet()) {
+                appendBundleValue(result, key, extras.get(key), 0)
+            }
+            extras.getCharSequenceArray(Notification.EXTRA_TEXT_LINES)?.forEach { line ->
+                if (!line.isNullOrBlank()) result.add(line.toString())
+            }
+        } catch (_: Exception) {}
+        return result.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+    }
 
-        // RemoteViews inspection is only a fallback; Android can block access
-        // to its hidden internals on newer versions.
+    private fun collectRemoteViewsText(notification: Notification): List<String> {
+        val result = mutableListOf<String>()
         listOf(notification.bigContentView, notification.contentView).forEach { rv ->
             if (rv != null) result.addAll(extractTextsFromRemoteViews(rv))
         }
@@ -119,36 +125,72 @@ class FastPairNotificationListener : NotificationListenerService() {
     }
 
     private fun normalizeLabel(raw: String): String {
-        val value = raw.lowercase()
+        val value = raw.lowercase().replace(" ", "")
         return when {
-            value == "right" || value == "ימין" -> "right"
-            value == "left" || value == "שמאל" -> "left"
+            value == "right" || value == "rightearbud" ||
+                value == "ימין" || value.contains("ימנית") -> "right"
+            value == "left" || value == "leftearbud" ||
+                value == "שמאל" || value.contains("שמאלית") -> "left"
             else -> "case"
         }
     }
 
-    private fun labels(texts: List<String>): List<LabelAt> =
-        labelRegex.findAll(texts.joinToString("\n")).map { match ->
-            LabelAt(match.range.first, normalizeLabel(match.value))
-        }.toList()
+    private fun parseBatteryValues(texts: List<String>): ParsedBatteries {
+        val values = mutableMapOf<String, Int>()
+        val usedPercentPositions = mutableSetOf<Pair<Int, Int>>()
 
-    private fun extractLabeledPercent(texts: List<String>, wanted: String): Int? {
-        val combined = texts.joinToString("\n")
-        val foundLabels = labels(texts)
-        if (foundLabels.isEmpty()) return null
+        // Parse each notification text field independently. Never let a label
+        // from one field claim a percentage from another field.
+        texts.forEachIndexed { fieldIndex, raw ->
+            val labels = labelRegex.findAll(raw).map {
+                LabelAt(it.range.first, normalizeLabel(it.value))
+            }.toList()
+            val percentages = percentRegex.findAll(raw).mapNotNull { match ->
+                val number = match.groupValues[1].toIntOrNull() ?: return@mapNotNull null
+                if (number !in 0..100) return@mapNotNull null
+                PercentAt(match.range.first, number)
+            }.toList()
 
-        for (percent in percentRegex.findAll(combined)) {
-            val nearest = foundLabels.minByOrNull {
-                kotlin.math.abs(it.position - percent.range.first)
-            } ?: continue
-            if (nearest.value == wanted &&
-                kotlin.math.abs(nearest.position - percent.range.first) <= 120
-            ) {
-                val value = percent.groupValues[1].toIntOrNull()
-                if (value != null && value in 0..100) return value
+            if (labels.isEmpty() || percentages.isEmpty()) return@forEachIndexed
+
+            // Assign each percentage to the closest label in this same field,
+            // with one-to-one matching so duplicate labels cannot steal values.
+            percentages.forEach { pct ->
+                val candidate = labels
+                    .filter { label -> kotlin.math.abs(label.position - pct.position) <= 48 }
+                    .minByOrNull { label -> kotlin.math.abs(label.position - pct.position) }
+                    ?: return@forEach
+                val key = fieldIndex to pct.position
+                if (key in usedPercentPositions) return@forEach
+                if (candidate.value !in values) {
+                    values[candidate.value] = pct.value
+                    usedPercentPositions.add(key)
+                }
             }
         }
-        return null
+
+        // Structured Android extras often expose component identity in the key
+        // itself (for example battery_left=82). Honor those explicit keys only
+        // when no textual value for that component was found.
+        texts.forEach { raw ->
+            val key = raw.substringBefore(':', "").lowercase()
+            val value = percentRegex.find(raw)?.groupValues?.getOrNull(1)?.toIntOrNull()
+                ?: return@forEach
+            if (value !in 0..100) return@forEach
+            val component = when {
+                key.contains("right") -> "right"
+                key.contains("left") -> "left"
+                key.contains("case") || key.contains("cradle") -> "case"
+                else -> null
+            } ?: return@forEach
+            if (component !in values) values[component] = value
+        }
+
+        return ParsedBatteries(
+            right = values["right"],
+            case = values["case"],
+            left = values["left"]
+        )
     }
 
     private fun hasChargingHint(texts: List<String>, labels: List<String>): Boolean =
