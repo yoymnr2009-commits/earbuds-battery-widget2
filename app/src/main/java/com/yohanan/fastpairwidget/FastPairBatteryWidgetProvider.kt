@@ -51,11 +51,12 @@ class FastPairBatteryWidgetProvider : AppWidgetProvider() {
             val width = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 250)
             val height = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 135)
 
-            val layout = when {
-                height >= 220 && width < 220 -> R.layout.widget_fastpair_vertical
-                width >= 180 && height >= 150 -> R.layout.widget_fastpair_grid
-                width < 250 || height < 120 -> R.layout.widget_fastpair_compact
-                else -> R.layout.widget_fastpair_battery
+            // Keep the original three-ring horizontal design at normal widget sizes.
+            // Use compact mode only when the launcher has genuinely constrained the widget.
+            val layout = if (width < 220 || height < 120) {
+                R.layout.widget_fastpair_compact
+            } else {
+                R.layout.widget_fastpair_battery
             }
             val views = RemoteViews(context.packageName, layout)
             views.setTextViewText(R.id.tv_device_name, state.deviceName)
