@@ -11,32 +11,29 @@ object RingRenderer {
 
     enum class Kind { RIGHT_BUD, CASE, LEFT_BUD }
 
-    fun drawRing(percent: Int, charging: Boolean, kind: Kind, sizePx: Int = 220): Bitmap {
+    fun drawRing(
+        percent: Int,
+        charging: Boolean,
+        kind: Kind,
+        sizePx: Int = 220,
+        thicknessLevel: Int = 1
+    ): Bitmap {
         val bitmap = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
 
         val cx = sizePx / 2f
         val cy = sizePx * 0.54f
         val radius = sizePx * 0.36f
-        val stroke = sizePx * 0.068f
-        val rect = RectF(cx - radius, cy - radius, cx + radius, cy + radius)
-
-        val clamped = percent.coerceIn(0, 100)
-        val segmentColors = intArrayOf(
-            Color.parseColor("#42A5F5"),
-            Color.parseColor("#26C6DA"),
-            Color.parseColor("#66BB6A"),
-            Color.parseColor("#AB47BC")
-        )
-        val ringColor = when {
-            percent < 0 -> Color.parseColor("#6B7280")
-            clamped <= 25 -> segmentColors[0]
-            clamped <= 50 -> segmentColors[1]
-            clamped <= 75 -> segmentColors[2]
-            else -> segmentColors[3]
+        val stroke = sizePx * when (thicknessLevel.coerceIn(0, 2)) {
+            0 -> 0.045f
+            2 -> 0.090f
+            else -> 0.068f
         }
+        val rect = RectF(cx - radius, cy - radius, cx + radius, cy + radius)
+        val clamped = percent.coerceIn(0, 100)
+        val ringColor = batteryColor(percent)
 
-        // טבעת רקע
+        // Track behind the battery arc.
         val trackPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
             strokeWidth = stroke
@@ -44,7 +41,7 @@ object RingRenderer {
         }
         canvas.drawOval(rect, trackPaint)
 
-        // טבעת התקדמות בארבעה מקטעים צבעוניים, עם רווח קטן בין המקטעים.
+        // Four separated quarters, all using the battery's current gradient color.
         if (percent >= 0) {
             for (index in 0..3) {
                 val segmentPercent = (clamped - index * 25).coerceIn(0, 25)
@@ -53,7 +50,7 @@ object RingRenderer {
                     style = Paint.Style.STROKE
                     strokeWidth = stroke
                     strokeCap = Paint.Cap.ROUND
-                    color = segmentColors[index]
+                    color = ringColor
                 }
                 val segmentSweep = (segmentPercent / 25f) * 84f
                 val segmentStart = -90f + index * 90f + 3f
@@ -61,10 +58,8 @@ object RingRenderer {
             }
         }
 
-        // אייקון מרכזי (אוזנייה ימנית / נרתיק / שמאלית)
         drawCenterIcon(canvas, kind, cx, cy, sizePx)
 
-        // עיגול סוללה / ברק למעלה
         val badgeY = cy - radius
         val badgeR = sizePx * 0.11f
         val badgeBg = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -108,6 +103,37 @@ object RingRenderer {
         }
 
         return bitmap
+    }
+
+    private fun batteryColor(percent: Int): Int {
+        if (percent < 0) return Color.parseColor("#80868B")
+        val stops = listOf(
+            100 to Color.parseColor("#00E676"),
+            50 to Color.parseColor("#00E676"),
+            35 to Color.parseColor("#FFEB3B"),
+            20 to Color.parseColor("#FF9800"),
+            5 to Color.parseColor("#F44336"),
+            0 to Color.parseColor("#B71C1C")
+        )
+        val value = percent.coerceIn(0, 100)
+        for (i in 0 until stops.lastIndex) {
+            val (highPct, highColor) = stops[i]
+            val (lowPct, lowColor) = stops[i + 1]
+            if (value <= highPct && value >= lowPct) {
+                val fraction = (highPct - value).toFloat() / (highPct - lowPct).toFloat()
+                return blend(highColor, lowColor, fraction)
+            }
+        }
+        return stops.last().second
+    }
+
+    private fun blend(from: Int, to: Int, fraction: Float): Int {
+        val f = fraction.coerceIn(0f, 1f)
+        val a = (Color.alpha(from) + (Color.alpha(to) - Color.alpha(from)) * f).toInt()
+        val r = (Color.red(from) + (Color.red(to) - Color.red(from)) * f).toInt()
+        val g = (Color.green(from) + (Color.green(to) - Color.green(from)) * f).toInt()
+        val b = (Color.blue(from) + (Color.blue(to) - Color.blue(from)) * f).toInt()
+        return Color.argb(a, r, g, b)
     }
 
     private fun drawCenterIcon(canvas: Canvas, kind: Kind, cx: Float, cy: Float, sizePx: Int) {

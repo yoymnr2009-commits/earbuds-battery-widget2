@@ -26,31 +26,37 @@ class MainActivity : AppCompatActivity() {
         btnBluetoothDiagnostic = findViewById(R.id.btn_bluetooth_diagnostic)
 
         val transparency = findViewById<SeekBar>(R.id.seek_transparency)
-        val size = findViewById<SeekBar>(R.id.seek_size)
+        val thickness = findViewById<SeekBar>(R.id.seek_size)
         val transparencyValue = findViewById<TextView>(R.id.tv_transparency_value)
-        val sizeValue = findViewById<TextView>(R.id.tv_size_value)
+        val thicknessValue = findViewById<TextView>(R.id.tv_size_value)
         transparency.max = 80
-        size.max = 60
+        thickness.max = 2
         transparency.progress = (prefs.getInt("transparency", 85) - 20).coerceIn(0, 80)
-        size.progress = (prefs.getInt("ring_scale", 100) - 70).coerceIn(0, 60)
+        thickness.progress = prefs.getInt("ring_thickness", 1).coerceIn(0, 2)
 
         fun refreshLabels() {
             transparencyValue.text = (transparency.progress + 20).toString() + "% אטימות"
-            sizeValue.text = (size.progress + 70).toString() + "%"
+            thicknessValue.text = when (thickness.progress) {
+                0 -> "דק"
+                2 -> "עבה"
+                else -> "בינוני"
+            }
         }
         refreshLabels()
         val listener = object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(bar: SeekBar?, progress: Int, fromUser: Boolean) {
                 refreshLabels()
-                prefs.edit().putInt("transparency", transparency.progress + 20)
-                    .putInt("ring_scale", size.progress + 70).apply()
+                prefs.edit()
+                    .putInt("transparency", transparency.progress + 20)
+                    .putInt("ring_thickness", thickness.progress)
+                    .apply()
                 FastPairBatteryWidgetProvider.updateAllWidgets(this@MainActivity)
             }
             override fun onStartTrackingTouch(bar: SeekBar?) {}
             override fun onStopTrackingTouch(bar: SeekBar?) {}
         }
         transparency.setOnSeekBarChangeListener(listener)
-        size.setOnSeekBarChangeListener(listener)
+        thickness.setOnSeekBarChangeListener(listener)
 
         findViewById<Button>(R.id.btn_grant_access).setOnClickListener {
             startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))

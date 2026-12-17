@@ -3,6 +3,7 @@ package com.yohanan.fastpairwidget
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
+import android.bluetooth.BluetoothAdapter
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -23,18 +24,62 @@ class FastPairBatteryWidgetProvider : AppWidgetProvider() {
     override fun onReceive(context: Context, intent: Intent) {
         super.onReceive(context, intent)
         if (intent.action == ACTION_OPEN_DETAILS) {
-            val cached = BatteryStore.deviceDetailsIntent
-            if (cached != null) {
-                try { cached.send(); return } catch (_: PendingIntent.CanceledException) {
-                    BatteryStore.deviceDetailsIntent = null
-                }
-            }
-            context.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            openDeviceDetails(context)
         }
+    }
+
+    private fun openDeviceDetails(context: Context) {
+        val state = BatteryStore.load(context)
+        val address = try {
+            BluetoothAdapter.getDefaultAdapter()?.bondedDevices
+                ?.firstOrNull { device ->
+                    val name = device.name ?: return@firstOrNull false
+                    name.equals(state.deviceName, ignoreCase = true) ||
+                        name.contains("P41i", ignoreCase = true) ||
+                        state.deviceName.contains(name, ignoreCase = true)
+                }?.address
+        } catch (_: SecurityException) {
+            null
+        }
+
+        // This is the same device-details action used by Android's Bluetooth quick-settings UI.
+        if (!address.isNullOrBlank()) {
+            val details = Intent(ACTION_BLUETOOTH_DEVICE_DETAILS).apply {
+                putExtra(
+                    EXTRA_SHOW_FRAGMENT_ARGUMENTS,
+                    Bundle().apply { putString("device_address", address) }
+                )
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            }
+            try {
+                context.startActivity(details)
+                return
+            } catch (_: Exception) {
+                // Some manufacturer builds do not expose this internal Settings action.
+            }
+        }
+
+        // If Google supplied a device-specific notification action, use it before the generic page.
+        val cached = BatteryStore.deviceDetailsIntent
+        if (cached != null) {
+            try {
+                cached.send()
+                return
+            } catch (_: PendingIntent.CanceledException) {
+                BatteryStore.deviceDetailsIntent = null
+            }
+        }
+
+        context.startActivity(
+            Intent(Settings.ACTION_BLUETOOTH_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        )
     }
 
     companion object {
         const val ACTION_OPEN_DETAILS = "com.yohanan.fastpairwidget.ACTION_OPEN_DETAILS"
+        private const val ACTION_BLUETOOTH_DEVICE_DETAILS =
+            "com.android.settings.BLUETOOTH_DEVICE_DETAIL_SETTINGS"
+        private const val EXTRA_SHOW_FRAGMENT_ARGUMENTS = ":settings:show_fragment_args"
 
         fun updateAllWidgets(context: Context) {
             val manager = AppWidgetManager.getInstance(context)
@@ -46,13 +91,11 @@ class FastPairBatteryWidgetProvider : AppWidgetProvider() {
             val state = BatteryStore.load(context)
             val prefs = context.getSharedPreferences("widget_appearance", Context.MODE_PRIVATE)
             val opacity = prefs.getInt("transparency", 85).coerceIn(20, 100) / 100f
-            val scale = prefs.getInt("ring_scale", 100).coerceIn(70, 130) / 100f
+            val thicknessLevel = prefs.getInt("ring_thickness", 1).coerceIn(0, 2)
             val options = manager.getAppWidgetOptions(id)
             val width = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 250)
             val height = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 135)
 
-            // Keep the original three-ring horizontal design at normal widget sizes.
-            // Use compact mode only when the launcher has genuinely constrained the widget.
             val layout = if (width < 220 || height < 120) {
                 R.layout.widget_fastpair_compact
             } else {
@@ -73,17 +116,19 @@ class FastPairBatteryWidgetProvider : AppWidgetProvider() {
                     RingRenderer.Kind.CASE -> state.caseCharging
                     RingRenderer.Kind.LEFT_BUD -> state.leftCharging
                 }
-                views.setImageViewBitmap(viewId, RingRenderer.drawRing(pct, charging, kind))
-                views.setFloat(viewId, "setScaleX", scale)
-                views.setFloat(viewId, "setScaleY", scale)
+                views.setImageViewBitmap(
+                    viewId,
+                    RingRenderer.drawRing(pct, charging, kind, thicknessLevel = thicknessLevel)
+                )
             }
             views.setTextViewText(R.id.tv_right_pct, "ימין: ${formatPct(state.rightPct)}")
             views.setTextViewText(R.id.tv_case_pct, "נרתיק: ${formatPct(state.casePct)}")
             views.setTextViewText(R.id.tv_left_pct, "שמאל: ${formatPct(state.leftPct)}")
 
             val click = Intent(context, FastPairBatteryWidgetProvider::class.java).apply { action = ACTION_OPEN_DETAILS }
-            val pending = PendingIntent.getBroadcast(context, 0, click,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+            val pending = PendingIntent.getBroadcast(
+                context, 0, click, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
             views.setOnClickPendingIntent(R.id.widget_root, pending)
             manager.updateAppWidget(id, views)
         }

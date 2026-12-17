@@ -34,11 +34,14 @@
         <SeekBar android:id="@+id/seek_transparency" android:layout_width="match_parent"
             android:layout_height="wrap_content" android:max="80" />
         <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:layout_marginTop="14dp" android:text="גודל הטבעות והסמלים" />
+            android:layout_marginTop="14dp" android:text="עובי טבעת הסוללה" />
         <TextView android:id="@+id/tv_size_value" android:layout_width="match_parent"
-            android:layout_height="wrap_content" android:gravity="end" android:text="100%" />
+            android:layout_height="wrap_content" android:gravity="end" android:text="בינוני" />
         <SeekBar android:id="@+id/seek_size" android:layout_width="match_parent"
-            android:layout_height="wrap_content" android:max="60" />
+            android:layout_height="wrap_content" android:max="2" android:progress="1" />
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="8dp" android:text="דק  •  בינוני  •  עבה"
+            android:textSize="12sp" />
         <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
             android:layout_marginTop="8dp" android:text="את ממדי הווידג'ט עצמו משנים בגרירה במסך הבית."
             android:textSize="12sp" />
