@@ -6,7 +6,6 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import android.os.Bundle
 import android.provider.Settings
 import android.widget.RemoteViews
 
@@ -15,17 +14,15 @@ class FastPairBatteryWidgetProvider : AppWidgetProvider() {
         ids.forEach { updateWidget(context, manager, it) }
     }
 
-    override fun onAppWidgetOptionsChanged(context: Context, manager: AppWidgetManager, id: Int, newOptions: Bundle) {
-        super.onAppWidgetOptionsChanged(context, manager, id, newOptions)
-        updateWidget(context, manager, id)
-    }
-
     override fun onReceive(context: Context, intent: Intent) {
         super.onReceive(context, intent)
         if (intent.action == ACTION_OPEN_DETAILS) {
             val cached = BatteryStore.deviceDetailsIntent
             if (cached != null) {
-                try { cached.send(); return } catch (_: PendingIntent.CanceledException) {
+                try {
+                    cached.send()
+                    return
+                } catch (_: PendingIntent.CanceledException) {
                     BatteryStore.deviceDetailsIntent = null
                 }
             }
@@ -47,17 +44,7 @@ class FastPairBatteryWidgetProvider : AppWidgetProvider() {
             val prefs = context.getSharedPreferences("widget_appearance", Context.MODE_PRIVATE)
             val opacity = prefs.getInt("transparency", 85).coerceIn(20, 100) / 100f
             val scale = prefs.getInt("ring_scale", 100).coerceIn(70, 130) / 100f
-            val options = manager.getAppWidgetOptions(id)
-            val width = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 250)
-            val height = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 135)
-
-            val layout = when {
-                height >= 220 && width < 220 -> R.layout.widget_fastpair_vertical
-                width >= 180 && height >= 150 -> R.layout.widget_fastpair_grid
-                width < 250 || height < 120 -> R.layout.widget_fastpair_compact
-                else -> R.layout.widget_fastpair_battery
-            }
-            val views = RemoteViews(context.packageName, layout)
+            val views = RemoteViews(context.packageName, R.layout.widget_fastpair_battery)
             views.setTextViewText(R.id.tv_device_name, state.deviceName)
             views.setFloat(R.id.widget_root, "setAlpha", opacity)
 
@@ -80,9 +67,12 @@ class FastPairBatteryWidgetProvider : AppWidgetProvider() {
             views.setTextViewText(R.id.tv_case_pct, "נרתיק: ${formatPct(state.casePct)}")
             views.setTextViewText(R.id.tv_left_pct, "שמאל: ${formatPct(state.leftPct)}")
 
-            val click = Intent(context, FastPairBatteryWidgetProvider::class.java).apply { action = ACTION_OPEN_DETAILS }
-            val pending = PendingIntent.getBroadcast(context, 0, click,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+            val click = Intent(context, FastPairBatteryWidgetProvider::class.java).apply {
+                action = ACTION_OPEN_DETAILS
+            }
+            val pending = PendingIntent.getBroadcast(
+                context, 0, click, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
             views.setOnClickPendingIntent(R.id.widget_root, pending)
             manager.updateAppWidget(id, views)
         }
