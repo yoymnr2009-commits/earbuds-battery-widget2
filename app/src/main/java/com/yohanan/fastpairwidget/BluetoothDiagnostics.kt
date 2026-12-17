@@ -159,7 +159,7 @@ class BluetoothDiagnostics(private val context: Context) {
     // Fast Pair Battery Notification: after Account Key Data and Salt,
     // a 0x3? / 0x4? field contains L, R, Case values in that exact order.
     private fun parseFastPairBattery(data: ByteArray): FastPairBattery? {
-        if (data.size < 5 || data[0].toInt() and 0xFF != 0x00) return null
+        if (data.size < 5 || (data[0].toInt() and 0xFF) != 0x00) return null
         var offset = 1
         while (offset < data.size) {
             val field = data[offset++].toInt() and 0xFF
