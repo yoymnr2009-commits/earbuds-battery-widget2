@@ -47,7 +47,7 @@ class FastPairBatteryWidgetProvider : AppWidgetProvider() {
     }
 
     private fun openDeviceDetails(context: Context) {
-        // Priority 1: use Google's original notification action when available.
+        // Prefer Google's own notification action: it carries the exact device context.
         FastPairNotificationListener.refreshFromActiveNotifications()
         val originalGoogleAction = BatteryStore.deviceDetailsIntent
         if (originalGoogleAction != null) {
@@ -61,14 +61,13 @@ class FastPairBatteryWidgetProvider : AppWidgetProvider() {
             }
         }
 
-        // Priority 2: try the exact Fast Pair activity observed on the device.
-        // This is a private Google Play Services component and may be non-exported
-        // or protected on some GMS/Android versions; failure is handled gracefully.
+        // Fallback: open Google's Nearby device list. The user can select Saved devices
+        // and then the earbuds. This is the Activity identified on the user's phone.
         try {
             val fallback = Intent().apply {
                 component = ComponentName(
                     "com.google.android.gms",
-                    "com.google.android.gms.fastpair.devices.DevicesListSilkActivity"
+                    "com.google.android.gms.nearby.discovery.devices.DevicesListActivity"
                 )
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
@@ -76,7 +75,7 @@ class FastPairBatteryWidgetProvider : AppWidgetProvider() {
         } catch (_: Exception) {
             Toast.makeText(
                 context,
-                "Google לא אפשרה לפתוח ישירות את מסך Fast Pair. צריך לפתוח דרך התראת Google.",
+                "Google חסמה פתיחה ישירה של רשימת המכשירים. אפשר לנסות דרך קיצור Activity Launcher.",
                 Toast.LENGTH_LONG
             ).show()
         }
