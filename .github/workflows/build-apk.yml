@@ -3,6 +3,8 @@ name: Build Android APK
 on:
   push:
     branches: [ main, first-version-fixes, stable-update-and-notification-memory ]
+  pull_request:
+    branches: [ main ]
   workflow_dispatch:
 
 permissions:
