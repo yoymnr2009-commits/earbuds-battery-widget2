@@ -47,14 +47,11 @@ class FastPairBatteryWidgetProvider : AppWidgetProvider() {
     }
 
     private fun openDeviceDetails(context: Context) {
-        // Refresh from Google's currently active notifications before opening.
+        // Priority 1: use Google's original notification action when available.
         FastPairNotificationListener.refreshFromActiveNotifications()
-
         val originalGoogleAction = BatteryStore.deviceDetailsIntent
         if (originalGoogleAction != null) {
             try {
-                // Send Google's original content PendingIntent, exactly as if its
-                // notification had been tapped by the user.
                 originalGoogleAction.send()
                 return
             } catch (_: PendingIntent.CanceledException) {
@@ -64,12 +61,25 @@ class FastPairBatteryWidgetProvider : AppWidgetProvider() {
             }
         }
 
-        // Never send the user to unrelated Android settings as a fake fallback.
-        Toast.makeText(
-            context,
-            "לא נמצאה פעולת הפתיחה של Google. ודא שגישה להתראות מופעלת ושהתראת Fast Pair זמינה.",
-            Toast.LENGTH_LONG
-        ).show()
+        // Priority 2: try the exact Fast Pair activity observed on the device.
+        // This is a private Google Play Services component and may be non-exported
+        // or protected on some GMS/Android versions; failure is handled gracefully.
+        try {
+            val fallback = Intent().apply {
+                component = ComponentName(
+                    "com.google.android.gms",
+                    "com.google.android.gms.fastpair.devices.DevicesListSilkActivity"
+                )
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(fallback)
+        } catch (_: Exception) {
+            Toast.makeText(
+                context,
+                "Google לא אפשרה לפתוח ישירות את מסך Fast Pair. צריך לפתוח דרך התראת Google.",
+                Toast.LENGTH_LONG
+            ).show()
+        }
     }
 
     companion object {
