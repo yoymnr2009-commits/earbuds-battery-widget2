@@ -6,8 +6,8 @@ import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 
 /**
- * Retains the original Google Play Services notification tap action.
- * This action is the bridge to Google's own Fast Pair device-details page.
+ * Keeps only a high-confidence Fast Pair notification action.
+ * Generic Google Nearby/device notifications must never replace it.
  */
 class FastPairNotificationListener : NotificationListenerService() {
     override fun onListenerConnected() {
@@ -22,38 +22,39 @@ class FastPairNotificationListener : NotificationListenerService() {
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
-        if (sbn?.packageName == GMS_PACKAGE) rememberDeviceDetailsAction(sbn)
+        if (sbn?.packageName == GMS_PACKAGE && isSpecificFastPairNotification(sbn)) {
+            sbn.notification?.contentIntent?.let { BatteryStore.deviceDetailsIntent = it }
+        }
     }
 
     fun scanActiveNotifications(): Boolean {
         return try {
+            // Discard stale actions, then select only a notification clearly tied to
+            // Fast Pair or this headset. Never use a generic Nearby notification.
+            BatteryStore.deviceDetailsIntent = null
             val candidate = activeNotifications
-                ?.filter { it.packageName == GMS_PACKAGE && it.notification?.contentIntent != null }
-                ?.maxWithOrNull(
-                    compareBy<StatusBarNotification> { relevanceScore(it) }
-                        .thenBy { it.postTime }
-                )
-            candidate?.let { rememberDeviceDetailsAction(it) } ?: false
+                ?.filter {
+                    it.packageName == GMS_PACKAGE &&
+                        it.notification?.contentIntent != null &&
+                        isSpecificFastPairNotification(it)
+                }
+                ?.maxByOrNull { it.postTime }
+            val action = candidate?.notification?.contentIntent
+            if (action != null) {
+                BatteryStore.deviceDetailsIntent = action
+                true
+            } else false
         } catch (_: Exception) {
             false
         }
     }
 
-    private fun rememberDeviceDetailsAction(sbn: StatusBarNotification): Boolean {
-        val action = sbn.notification?.contentIntent ?: return false
-        // Do not require the model name to appear in Google's notification text.
-        // Google can omit the model name or keep it in private notification data.
-        BatteryStore.deviceDetailsIntent = action
-        return true
-    }
-
-    private fun relevanceScore(sbn: StatusBarNotification): Int {
+    private fun isSpecificFastPairNotification(sbn: StatusBarNotification): Boolean {
         val text = collectText(sbn.notification).joinToString(" ").lowercase()
-        val terms = listOf(
-            "soundcore", "p41i", "a3937", "fast pair", "fastpair",
-            "nearby", "connected", "device", "מכשיר", "חובר", "מחובר"
-        )
-        return terms.count { text.contains(it) }
+        // Deliberately exclude broad words such as "nearby", "device" or "connected":
+        // they also occur in Google's general device-list notifications.
+        return listOf("soundcore", "p41i", "a3937", "fast pair", "fastpair")
+            .any { text.contains(it) }
     }
 
     private fun collectText(notification: Notification): List<String> {
@@ -86,8 +87,12 @@ class FastPairNotificationListener : NotificationListenerService() {
 
         fun refreshFromActiveNotifications(): Boolean {
             return try {
-                activeService?.scanActiveNotifications() ?: false
+                activeService?.scanActiveNotifications() ?: run {
+                    BatteryStore.deviceDetailsIntent = null
+                    false
+                }
             } catch (_: Exception) {
+                BatteryStore.deviceDetailsIntent = null
                 false
             }
         }
