@@ -1,6 +1,9 @@
 name: Build signed stable APK
 
 on:
+  push:
+    branches:
+      - stable-update-and-notification-memory
   workflow_dispatch:
 
 permissions:
