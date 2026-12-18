@@ -47,37 +47,47 @@ class FastPairBatteryWidgetProvider : AppWidgetProvider() {
     }
 
     private fun openDeviceDetails(context: Context) {
-        // Prefer Google's own notification action: it carries the exact device context.
+        // Only a notification explicitly identifying Fast Pair / this headset is trusted.
         FastPairNotificationListener.refreshFromActiveNotifications()
         val originalGoogleAction = BatteryStore.deviceDetailsIntent
         if (originalGoogleAction != null) {
             try {
                 originalGoogleAction.send()
                 return
-            } catch (_: PendingIntent.CanceledException) {
-                BatteryStore.deviceDetailsIntent = null
             } catch (_: Exception) {
                 BatteryStore.deviceDetailsIntent = null
             }
         }
 
-        // Fallback: open Google's Nearby device list. The user can select Saved devices
-        // and then the earbuds. This is the Activity identified on the user's phone.
-        try {
-            val fallback = Intent().apply {
-                component = ComponentName(
-                    "com.google.android.gms",
-                    "com.google.android.gms.nearby.discovery.devices.DevicesListActivity"
-                )
+        // No valid headset-specific notification: try the headset Fast Pair screen first.
+        if (tryLaunchGoogleActivity(
+                context,
+                "com.google.android.gms.fastpair.devices.DevicesListSilkActivity"
+            )) return
+
+        // Last resort only: Google's general Nearby devices page.
+        if (tryLaunchGoogleActivity(
+                context,
+                "com.google.android.gms.nearby.discovery.devices.DevicesListActivity"
+            )) return
+
+        Toast.makeText(
+            context,
+            "Google לא אפשרה לפתוח את מסכי המכשירים ישירות.",
+            Toast.LENGTH_LONG
+        ).show()
+    }
+
+    private fun tryLaunchGoogleActivity(context: Context, className: String): Boolean {
+        return try {
+            val intent = Intent().apply {
+                component = ComponentName("com.google.android.gms", className)
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
-            context.startActivity(fallback)
+            context.startActivity(intent)
+            true
         } catch (_: Exception) {
-            Toast.makeText(
-                context,
-                "Google חסמה פתיחה ישירה של רשימת המכשירים. אפשר לנסות דרך קיצור Activity Launcher.",
-                Toast.LENGTH_LONG
-            ).show()
+            false
         }
     }
 
