@@ -23,15 +23,23 @@ class FastPairNotificationListener : NotificationListenerService() {
 
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
         if (sbn?.packageName == GMS_PACKAGE && isSpecificFastPairNotification(sbn)) {
-            sbn.notification?.contentIntent?.let { BatteryStore.deviceDetailsIntent = it }
+            sbn.notification?.contentIntent?.let {
+                // Keep the last valid Fast Pair action in process memory even if
+                // Google later removes the notification from the shade.
+                BatteryStore.deviceDetailsIntent = it
+            }
         }
+    }
+
+    override fun onNotificationRemoved(sbn: StatusBarNotification?) {
+        super.onNotificationRemoved(sbn)
+        // Intentionally retain the last headset-specific PendingIntent.
     }
 
     fun scanActiveNotifications(): Boolean {
         return try {
-            // Discard stale actions, then select only a notification clearly tied to
-            // Fast Pair or this headset. Never use a generic Nearby notification.
-            BatteryStore.deviceDetailsIntent = null
+            // Prefer a currently active, headset-specific notification. If none
+            // exists, preserve the last action captured while it was active.
             val candidate = activeNotifications
                 ?.filter {
                     it.packageName == GMS_PACKAGE &&
@@ -43,7 +51,7 @@ class FastPairNotificationListener : NotificationListenerService() {
             if (action != null) {
                 BatteryStore.deviceDetailsIntent = action
                 true
-            } else false
+            } else BatteryStore.deviceDetailsIntent != null
         } catch (_: Exception) {
             false
         }
@@ -87,13 +95,9 @@ class FastPairNotificationListener : NotificationListenerService() {
 
         fun refreshFromActiveNotifications(): Boolean {
             return try {
-                activeService?.scanActiveNotifications() ?: run {
-                    BatteryStore.deviceDetailsIntent = null
-                    false
-                }
+                activeService?.scanActiveNotifications() ?: (BatteryStore.deviceDetailsIntent != null)
             } catch (_: Exception) {
-                BatteryStore.deviceDetailsIntent = null
-                false
+                BatteryStore.deviceDetailsIntent != null
             }
         }
     }
