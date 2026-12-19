@@ -15,7 +15,7 @@
             android:text="הרשאת התראות אופציונלית (לפתיחת פרטי Google)" />
         <Button android:id="@+id/btn_refresh" android:layout_width="match_parent"
             android:layout_height="wrap_content" android:layout_marginTop="8dp"
-            android:text="רענון הווידג'ט עכשיו" />
+            android:text="סרוק עכשיו" />
         <Button android:id="@+id/btn_bluetooth_diagnostic" android:layout_width="match_parent"
             android:layout_height="wrap_content" android:layout_marginTop="8dp"
             android:text="הפעלת מעקב סוללה חי" />
