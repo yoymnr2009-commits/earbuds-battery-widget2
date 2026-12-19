@@ -9,7 +9,6 @@ import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.widget.RemoteViews
-import android.widget.Toast
 
 class FastPairBatteryWidgetProvider : AppWidgetProvider() {
     override fun onEnabled(context: Context) {
@@ -45,7 +44,12 @@ class FastPairBatteryWidgetProvider : AppWidgetProvider() {
     override fun onReceive(context: Context, intent: Intent) {
         super.onReceive(context, intent)
         when (intent.action) {
-            ACTION_OPEN_DETAILS -> openDeviceDetailsWithFallback(context)
+            ACTION_OPEN_DETAILS -> FastPairDeviceNavigation.open(
+                context,
+                BatteryStore.deviceDetailsIntent
+            ) {
+                FastPairNotificationListener.refreshFromActiveNotifications()
+            }
             ACTION_SCAN_WIDGET -> {
                 val missing =
                     context.checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) != android.content.pm.PackageManager.PERMISSION_GRANTED ||
@@ -68,58 +72,6 @@ class FastPairBatteryWidgetProvider : AppWidgetProvider() {
                     }
                 }
             }
-        }
-    }
-
-    private fun openDeviceDetailsWithFallback(context: Context) {
-        // Match preview-2.0: refresh Google's active Fast Pair notification first.
-        FastPairNotificationListener.refreshFromActiveNotifications()
-
-        // Stage 1: open the exact device-details action supplied by Google.
-        val detailsAction = BatteryStore.deviceDetailsIntent
-        if (detailsAction != null) {
-            try {
-                detailsAction.send()
-                return
-            } catch (_: Exception) {
-                // Continue only when Google's notification action failed.
-            }
-        }
-
-        // Stage 2: preview-2.0's dedicated Google Fast Pair devices screen.
-        if (tryLaunchGoogleActivity(
-                context,
-                "com.google.android.gms.fastpair.devices.DevicesListSilkActivity"
-            )
-        ) return
-
-        // Stage 3: the generic Google devices list, only as the final fallback.
-        if (tryLaunchGoogleActivity(
-                context,
-                "com.google.android.gms.nearby.discovery.devices.DevicesListActivity"
-            )
-        ) return
-
-        Toast.makeText(
-            context,
-            "Google לא אפשרה לפתוח את מסכי המכשירים ישירות.",
-            Toast.LENGTH_LONG
-        ).show()
-    }
-
-    private fun tryLaunchGoogleActivity(context: Context, activityClass: String): Boolean {
-        return try {
-            val intent = Intent().apply {
-                component = android.content.ComponentName(
-                    "com.google.android.gms",
-                    activityClass
-                )
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
-            context.startActivity(intent)
-            true
-        } catch (_: Exception) {
-            false
         }
     }
 
