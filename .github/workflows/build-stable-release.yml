@@ -5,6 +5,9 @@ on:
   push:
     branches:
       - widget-customization-v2
+  pull_request:
+    branches:
+      - stable-update-and-notification-memory
 
 permissions:
   contents: read
