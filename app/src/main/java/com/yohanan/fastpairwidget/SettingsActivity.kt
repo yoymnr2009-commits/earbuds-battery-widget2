@@ -211,6 +211,12 @@ class SettingsActivity : AppCompatActivity() {
             4 -> try { android.graphics.Color.parseColor(customColor.text.toString()) } catch (_: Exception) { android.graphics.Color.parseColor("#2196F3") }
             else -> android.graphics.Color.parseColor("#2196F3")
         }
+        val density = resources.displayMetrics.density
+        val previewSize = intArrayOf(84, 100, 116, 132)[sizeSpinner.selectedItemPosition.coerceIn(0, 3)]
+        preview.layoutParams = preview.layoutParams.apply {
+            width = (previewSize * density).toInt()
+            height = (previewSize * density).toInt()
+        }
         preview.setImageBitmap(RingRenderer.drawRing(
             pct, false, RingRenderer.Kind.RIGHT_BUD, thicknessLevel = thickness,
             styleIndex = style, gradientStart = startSeek.progress.coerceAtLeast(1),
