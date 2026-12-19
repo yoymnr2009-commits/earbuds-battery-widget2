@@ -24,8 +24,8 @@ class MainActivity : AppCompatActivity() {
     private val appearance by lazy { getSharedPreferences("widget_appearance", MODE_PRIVATE) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        applySavedTheme()
         super.onCreate(savedInstanceState)
+        applySavedTheme()
         setContentView(R.layout.activity_main)
         tvStatus = findViewById(R.id.tv_status)
         tvBluetoothDiagnostic = findViewById(R.id.tv_bluetooth_diagnostic)
