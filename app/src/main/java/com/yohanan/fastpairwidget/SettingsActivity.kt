@@ -202,8 +202,21 @@ class SettingsActivity : AppCompatActivity() {
     private fun updatePreview() {
         if (!::preview.isInitialized) return
         val pct = 42
-        val thickness = when (styleSpinner.selectedItemPosition) { 1 -> 0; 2 -> 2; else -> 1 }
-        preview.setImageBitmap(RingRenderer.drawRing(pct, false, RingRenderer.Kind.RIGHT_BUD, thicknessLevel = thickness))
+        val style = styleSpinner.selectedItemPosition
+        val thickness = when (style) { 1 -> 0; 2 -> 2; else -> 1 }
+        val accent = when (paletteSpinner.selectedItemPosition) {
+            1 -> android.graphics.Color.parseColor("#00C853")
+            2 -> android.graphics.Color.parseColor("#9C27B0")
+            3 -> android.graphics.Color.parseColor("#FF9800")
+            4 -> try { android.graphics.Color.parseColor(customColor.text.toString()) } catch (_: Exception) { android.graphics.Color.parseColor("#2196F3") }
+            else -> android.graphics.Color.parseColor("#2196F3")
+        }
+        preview.setImageBitmap(RingRenderer.drawRing(
+            pct, false, RingRenderer.Kind.RIGHT_BUD, thicknessLevel = thickness,
+            styleIndex = style, gradientStart = startSeek.progress.coerceAtLeast(1),
+            gradientEnd = endSeek.progress.coerceAtMost(startSeek.progress - 1),
+            accentColor = accent
+        ))
         updateGradientLabels()
     }
 
