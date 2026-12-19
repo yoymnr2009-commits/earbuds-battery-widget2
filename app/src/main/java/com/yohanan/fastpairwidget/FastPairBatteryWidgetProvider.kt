@@ -72,45 +72,52 @@ class FastPairBatteryWidgetProvider : AppWidgetProvider() {
     }
 
     private fun openDeviceDetailsWithFallback(context: Context) {
-        // Refresh first so a newly posted Google Fast Pair action has priority.
+        // Match preview-2.0: refresh Google's active Fast Pair notification first.
         FastPairNotificationListener.refreshFromActiveNotifications()
-        val freshAction = BatteryStore.deviceDetailsIntent
-        val rememberedAction = BatteryStore.lastKnownDeviceDetailsIntent
 
-        // Stage 1: current action from a headset-specific Google notification.
-        if (freshAction != null && sendDetailsAction(freshAction)) return
+        // Stage 1: open the exact device-details action supplied by Google.
+        val detailsAction = BatteryStore.deviceDetailsIntent
+        if (detailsAction != null) {
+            try {
+                detailsAction.send()
+                return
+            } catch (_: Exception) {
+                // Continue only when Google's notification action failed.
+            }
+        }
 
-        // Stage 2: last action retained in process memory. Avoid retrying the
-        // exact same PendingIntent after it has already failed.
-        if (rememberedAction != null && rememberedAction != freshAction &&
-            sendDetailsAction(rememberedAction)
+        // Stage 2: preview-2.0's dedicated Google Fast Pair devices screen.
+        if (tryLaunchGoogleActivity(
+                context,
+                "com.google.android.gms.fastpair.devices.DevicesListSilkActivity"
+            )
         ) return
 
-        // Stage 3: only when both direct attempts are unavailable/failed.
-        try {
-            val devices = Intent().apply {
+        // Stage 3: the generic Google devices list, only as the final fallback.
+        if (tryLaunchGoogleActivity(
+                context,
+                "com.google.android.gms.nearby.discovery.devices.DevicesListActivity"
+            )
+        ) return
+
+        Toast.makeText(
+            context,
+            "Google לא אפשרה לפתוח את מסכי המכשירים ישירות.",
+            Toast.LENGTH_LONG
+        ).show()
+    }
+
+    private fun tryLaunchGoogleActivity(context: Context, activityClass: String): Boolean {
+        return try {
+            val intent = Intent().apply {
                 component = android.content.ComponentName(
                     "com.google.android.gms",
-                    "com.google.android.gms.nearby.discovery.devices.DevicesListActivity"
+                    activityClass
                 )
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
-            context.startActivity(devices)
-        } catch (_: Exception) {
-            Toast.makeText(
-                context,
-                "לא ניתן לפתוח את פרטי האוזניות או את רשימת המכשירים של Google.",
-                Toast.LENGTH_LONG
-            ).show()
-        }
-    }
-
-    private fun sendDetailsAction(action: PendingIntent): Boolean {
-        return try {
-            action.send()
+            context.startActivity(intent)
             true
-        } catch (_: PendingIntent.CanceledException) {
-            false
         } catch (_: Exception) {
             false
         }
