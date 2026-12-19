@@ -45,10 +45,7 @@ class FastPairBatteryWidgetProvider : AppWidgetProvider() {
     override fun onReceive(context: Context, intent: Intent) {
         super.onReceive(context, intent)
         when (intent.action) {
-            ACTION_OPEN_DETAILS -> {
-                FastPairNotificationListener.refreshFromActiveNotifications()
-                Toast.makeText(context, "ממתין לפעולת Fast Pair מקורית. לא נפתח מסך מכשירים כללי.", Toast.LENGTH_LONG).show()
-            }
+            ACTION_OPEN_DETAILS -> openDeviceDetailsWithFallback(context)
             ACTION_SCAN_WIDGET -> {
                 val missing =
                     context.checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) != android.content.pm.PackageManager.PERMISSION_GRANTED ||
@@ -71,6 +68,51 @@ class FastPairBatteryWidgetProvider : AppWidgetProvider() {
                     }
                 }
             }
+        }
+    }
+
+    private fun openDeviceDetailsWithFallback(context: Context) {
+        // Refresh first so a newly posted Google Fast Pair action has priority.
+        FastPairNotificationListener.refreshFromActiveNotifications()
+        val freshAction = BatteryStore.deviceDetailsIntent
+        val rememberedAction = BatteryStore.lastKnownDeviceDetailsIntent
+
+        // Stage 1: current action from a headset-specific Google notification.
+        if (freshAction != null && sendDetailsAction(freshAction)) return
+
+        // Stage 2: last action retained in process memory. Avoid retrying the
+        // exact same PendingIntent after it has already failed.
+        if (rememberedAction != null && rememberedAction != freshAction &&
+            sendDetailsAction(rememberedAction)
+        ) return
+
+        // Stage 3: only when both direct attempts are unavailable/failed.
+        try {
+            val devices = Intent().apply {
+                component = android.content.ComponentName(
+                    "com.google.android.gms",
+                    "com.google.android.gms.nearby.discovery.devices.DevicesListActivity"
+                )
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(devices)
+        } catch (_: Exception) {
+            Toast.makeText(
+                context,
+                "לא ניתן לפתוח את פרטי האוזניות או את רשימת המכשירים של Google.",
+                Toast.LENGTH_LONG
+            ).show()
+        }
+    }
+
+    private fun sendDetailsAction(action: PendingIntent): Boolean {
+        return try {
+            action.send()
+            true
+        } catch (_: PendingIntent.CanceledException) {
+            false
+        } catch (_: Exception) {
+            false
         }
     }
 
@@ -151,9 +193,8 @@ class FastPairBatteryWidgetProvider : AppWidgetProvider() {
             views.setTextViewText(R.id.tv_case_pct, "נרתיק: ${formatPct(state.casePct)}")
             views.setTextViewText(R.id.tv_left_pct, "שמאל: ${formatPct(state.leftPct)}")
 
-            // Match the original working preview mechanism: bind Google's exact
-            // Fast Pair notification PendingIntent directly to the widget. Do not
-            // route through a receiver or fall back to the generic device list.
+            // Route root clicks through one controlled fallback chain. A direct
+            // PendingIntent on RemoteViews cannot recover if Google cancels it.
             val scanState = context.getSharedPreferences("live_tracking", Context.MODE_PRIVATE).getString("scan_state", "") ?: ""
             try {
                 views.setInt(R.id.btn_widget_scan, "setColorFilter", when (scanState) {
@@ -167,18 +208,13 @@ class FastPairBatteryWidgetProvider : AppWidgetProvider() {
                     PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
                 views.setOnClickPendingIntent(R.id.btn_widget_scan, scanPending)
             } catch (_: Exception) {}
-            val directGoogleAction = BatteryStore.deviceDetailsIntent
-            if (directGoogleAction != null) {
-                views.setOnClickPendingIntent(R.id.widget_root, directGoogleAction)
-            } else {
-                val click = Intent(context, FastPairBatteryWidgetProvider::class.java).apply {
-                    action = ACTION_OPEN_DETAILS
-                }
-                val pending = PendingIntent.getBroadcast(
-                    context, 0, click, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-                )
-                views.setOnClickPendingIntent(R.id.widget_root, pending)
+            val click = Intent(context, FastPairBatteryWidgetProvider::class.java).apply {
+                action = ACTION_OPEN_DETAILS
             }
+            val pending = PendingIntent.getBroadcast(
+                context, 0, click, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            views.setOnClickPendingIntent(R.id.widget_root, pending)
             manager.updateAppWidget(id, views)
         }
 
