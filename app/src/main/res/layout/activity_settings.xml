@@ -48,6 +48,9 @@
             android:hint="צבע HEX מותאם, לדוגמה #2196F3" android:inputType="text" android:maxLength="7"/>
         <androidx.appcompat.widget.SwitchCompat android:id="@+id/sw_show_case"
             android:layout_width="match_parent" android:layout_height="56dp" android:text="הצג את סוללת הנרתיק"/>
+        <androidx.appcompat.widget.SwitchCompat android:id="@+id/sw_dynamic_color"
+            android:layout_width="match_parent" android:layout_height="56dp"
+            android:text="צבעים דינמיים לפי אחוז הסוללה" android:checked="true"/>
         <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
             android:text="התחלת מעבר הצבע (ירוק)" android:layout_marginTop="10dp"/>
         <TextView android:id="@+id/tv_gradient_start" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="80%"/>
@@ -60,6 +63,8 @@
             android:layout_gravity="center" android:layout_marginTop="14dp" android:contentDescription="תצוגה מקדימה"/>
         <Button android:id="@+id/btn_save" android:layout_width="match_parent" android:layout_height="54dp"
             android:layout_marginTop="18dp" android:text="שמור והחל על הווידג׳ט"/>
+        <Button android:id="@+id/btn_refresh_widget" android:layout_width="match_parent" android:layout_height="50dp"
+            android:layout_marginTop="8dp" android:text="רענן את הווידג׳ט"/>
         <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
             android:layout_marginTop="8dp" android:layout_marginBottom="24dp"
             android:text="הערה: שינוי הרשאות מתבצע דרך מסכי Android הרשמיים. המתג מציג את מצב ההרשאה בפועל."
