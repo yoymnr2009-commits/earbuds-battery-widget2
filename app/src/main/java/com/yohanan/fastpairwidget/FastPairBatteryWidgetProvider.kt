@@ -132,6 +132,22 @@ class FastPairBatteryWidgetProvider : AppWidgetProvider() {
         }
 
         private fun updateWidget(context: Context, manager: AppWidgetManager, id: Int) {
+            try {
+                updateWidgetInternal(context, manager, id)
+            } catch (_: Exception) {
+                // Keep the launcher widget alive if a layout or rendering update fails.
+                try {
+                    val fallback = RemoteViews(context.packageName, R.layout.widget_fastpair_compact)
+                    fallback.setTextViewText(R.id.tv_device_name, "soundcore P41i")
+                    fallback.setTextViewText(R.id.tv_right_pct, "ימין: --%")
+                    fallback.setTextViewText(R.id.tv_case_pct, "נרתיק: --%")
+                    fallback.setTextViewText(R.id.tv_left_pct, "שמאל: --%")
+                    manager.updateAppWidget(id, fallback)
+                } catch (_: Exception) { }
+            }
+        }
+
+        private fun updateWidgetInternal(context: Context, manager: AppWidgetManager, id: Int) {
             val state = BatteryStore.load(context)
             val prefs = context.getSharedPreferences("widget_appearance_$id", Context.MODE_PRIVATE)
                 .takeIf { it.all.isNotEmpty() }
@@ -162,6 +178,7 @@ class FastPairBatteryWidgetProvider : AppWidgetProvider() {
                 else -> Color.parseColor("#2196F3")
             }
             val showCase = prefs.getBoolean("show_case", true)
+            val dynamicColors = prefs.getBoolean("dynamic_color", true)
             views.setTextViewText(R.id.tv_device_name, state.deviceName)
             views.setViewVisibility(R.id.img_ring_case, if (showCase) android.view.View.VISIBLE else android.view.View.GONE)
             views.setViewVisibility(R.id.tv_case_pct, if (showCase) android.view.View.VISIBLE else android.view.View.GONE)
@@ -181,7 +198,8 @@ class FastPairBatteryWidgetProvider : AppWidgetProvider() {
                 views.setImageViewBitmap(viewId, RingRenderer.drawRing(
                     pct, charging, kind, thicknessLevel = thicknessLevel,
                     styleIndex = styleIndex, gradientStart = gradientStart,
-                    gradientEnd = gradientEnd, accentColor = accentColor
+                    gradientEnd = gradientEnd, accentColor = accentColor,
+                    dynamicColors = dynamicColors
                 ))
                 if (android.os.Build.VERSION.SDK_INT >= 31) {
                     val diameter = intArrayOf(50, 64, 76, 88)[sizeIndex].toFloat()
