@@ -2,6 +2,9 @@ name: Build signed stable APK
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - widget-customization-v2
 
 permissions:
   contents: read
