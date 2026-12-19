@@ -4,6 +4,7 @@ import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
+import android.graphics.Color
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
@@ -43,18 +44,40 @@ class FastPairBatteryWidgetProvider : AppWidgetProvider() {
 
     override fun onReceive(context: Context, intent: Intent) {
         super.onReceive(context, intent)
-        if (intent.action == ACTION_OPEN_DETAILS) {
-            FastPairNotificationListener.refreshFromActiveNotifications()
-            Toast.makeText(
-                context,
-                "כדי לפתוח פרטי אוזניות, המתן לזיהוי Fast Pair ונסה שוב. לא נפתח מסך מכשירים כללי.",
-                Toast.LENGTH_LONG
-            ).show()
+        when (intent.action) {
+            ACTION_OPEN_DETAILS -> {
+                FastPairNotificationListener.refreshFromActiveNotifications()
+                Toast.makeText(context, "ממתין לפעולת Fast Pair מקורית. לא נפתח מסך מכשירים כללי.", Toast.LENGTH_LONG).show()
+            }
+            ACTION_SCAN_WIDGET -> {
+                val missing = android.os.Build.VERSION.SDK_INT >= 31 &&
+                    (context.checkSelfPermission(android.Manifest.permission.BLUETOOTH_SCAN) != android.content.pm.PackageManager.PERMISSION_GRANTED ||
+                     context.checkSelfPermission(android.Manifest.permission.BLUETOOTH_CONNECT) != android.content.pm.PackageManager.PERMISSION_GRANTED)
+                if (missing) {
+                    val app = Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    context.startActivity(app)
+                } else {
+                    try {
+                        val scan = Intent(context, FastPairTrackingService::class.java).setAction(FastPairTrackingService.ACTION_SCAN_ONCE)
+                        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) context.startForegroundService(scan)
+                        else context.startService(scan)
+                    } catch (_: Exception) {
+                        val app = Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        context.startActivity(app)
+                    }
+                }
+            }
         }
     }
 
     companion object {
         const val ACTION_OPEN_DETAILS = "com.yohanan.fastpairwidget.ACTION_OPEN_DETAILS"
+        const val ACTION_SCAN_WIDGET = "com.yohanan.fastpairwidget.ACTION_SCAN_WIDGET"
+
+        fun updateWidgetById(context: Context, id: Int) {
+            val manager = AppWidgetManager.getInstance(context)
+            updateWidget(context, manager, id)
+        }
 
         fun updateAllWidgets(context: Context) {
             val manager = AppWidgetManager.getInstance(context)
@@ -64,17 +87,38 @@ class FastPairBatteryWidgetProvider : AppWidgetProvider() {
 
         private fun updateWidget(context: Context, manager: AppWidgetManager, id: Int) {
             val state = BatteryStore.load(context)
-            val prefs = context.getSharedPreferences("widget_appearance", Context.MODE_PRIVATE)
+            val prefs = context.getSharedPreferences("widget_appearance_$id", Context.MODE_PRIVATE)
+                .takeIf { it.all.isNotEmpty() }
+                ?: context.getSharedPreferences("widget_appearance", Context.MODE_PRIVATE)
             val opacity = prefs.getInt("transparency", 85).coerceIn(20, 100) / 100f
             val thicknessLevel = prefs.getInt("ring_thickness", 1).coerceIn(0, 2)
             val options = manager.getAppWidgetOptions(id)
             val width = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 250)
             val height = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 135)
 
-            val layout = if (width < 220 || height < 120) R.layout.widget_fastpair_compact
-                else R.layout.widget_fastpair_battery
+            val layoutMode = prefs.getInt("layout_index", 0)
+            val layout = when (layoutMode) {
+                1 -> R.layout.widget_fastpair_vertical
+                2 -> R.layout.widget_fastpair_compact
+                else -> if (width < 220 || height < 120) R.layout.widget_fastpair_compact else R.layout.widget_fastpair_battery
+            }
             val views = RemoteViews(context.packageName, layout)
+            val styleIndex = prefs.getInt("style_index", 0).coerceIn(0, 3)
+            val sizeIndex = prefs.getInt("size_index", 1).coerceIn(0, 3)
+            val gradientStart = prefs.getInt("gradient_start", 80)
+            val gradientEnd = prefs.getInt("gradient_end", 10)
+            val paletteIndex = prefs.getInt("palette_index", 0)
+            val accentColor = when (paletteIndex) {
+                1 -> Color.parseColor("#00C853")
+                2 -> Color.parseColor("#9C27B0")
+                3 -> Color.parseColor("#FF9800")
+                4 -> try { Color.parseColor(prefs.getString("custom_color", "#2196F3")) } catch (_: Exception) { Color.parseColor("#2196F3") }
+                else -> Color.parseColor("#2196F3")
+            }
+            val showCase = prefs.getBoolean("show_case", true)
             views.setTextViewText(R.id.tv_device_name, state.deviceName)
+            views.setViewVisibility(R.id.img_ring_case, if (showCase) android.view.View.VISIBLE else android.view.View.GONE)
+            views.setViewVisibility(R.id.tv_case_pct, if (showCase) android.view.View.VISIBLE else android.view.View.GONE)
             views.setFloat(R.id.widget_root, "setAlpha", opacity)
 
             val parts = listOf(
@@ -88,7 +132,16 @@ class FastPairBatteryWidgetProvider : AppWidgetProvider() {
                     RingRenderer.Kind.CASE -> state.caseCharging
                     RingRenderer.Kind.LEFT_BUD -> state.leftCharging
                 }
-                views.setImageViewBitmap(viewId, RingRenderer.drawRing(pct, charging, kind, thicknessLevel = thicknessLevel))
+                views.setImageViewBitmap(viewId, RingRenderer.drawRing(
+                    pct, charging, kind, thicknessLevel = thicknessLevel,
+                    styleIndex = styleIndex, gradientStart = gradientStart,
+                    gradientEnd = gradientEnd, accentColor = accentColor
+                ))
+                if (android.os.Build.VERSION.SDK_INT >= 31) {
+                    val diameter = intArrayOf(50, 64, 76, 88)[sizeIndex].toFloat()
+                    views.setViewLayoutWidth(viewId, diameter, android.util.TypedValue.COMPLEX_UNIT_DIP)
+                    views.setViewLayoutHeight(viewId, diameter, android.util.TypedValue.COMPLEX_UNIT_DIP)
+                }
             }
             views.setTextViewText(R.id.tv_right_pct, "ימין: ${formatPct(state.rightPct)}")
             views.setTextViewText(R.id.tv_case_pct, "נרתיק: ${formatPct(state.casePct)}")
@@ -97,6 +150,19 @@ class FastPairBatteryWidgetProvider : AppWidgetProvider() {
             // Match the original working preview mechanism: bind Google's exact
             // Fast Pair notification PendingIntent directly to the widget. Do not
             // route through a receiver or fall back to the generic device list.
+            val scanState = context.getSharedPreferences("live_tracking", Context.MODE_PRIVATE).getString("scan_state", "") ?: ""
+            try {
+                views.setInt(R.id.btn_widget_scan, "setColorFilter", when (scanState) {
+                    "scanning" -> Color.parseColor("#2196F3")
+                    "success" -> Color.parseColor("#00C853")
+                    "no_data", "error" -> Color.parseColor("#FF9800")
+                    else -> accentColor
+                })
+                val scanClick = Intent(context, FastPairBatteryWidgetProvider::class.java).setAction(ACTION_SCAN_WIDGET)
+                val scanPending = PendingIntent.getBroadcast(context, 7100 + id, scanClick,
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+                views.setOnClickPendingIntent(R.id.btn_widget_scan, scanPending)
+            } catch (_: Exception) {}
             val directGoogleAction = BatteryStore.deviceDetailsIntent
             if (directGoogleAction != null) {
                 views.setOnClickPendingIntent(R.id.widget_root, directGoogleAction)
