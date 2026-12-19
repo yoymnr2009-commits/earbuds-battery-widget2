@@ -50,11 +50,15 @@ class FastPairBatteryWidgetProvider : AppWidgetProvider() {
                 Toast.makeText(context, "ממתין לפעולת Fast Pair מקורית. לא נפתח מסך מכשירים כללי.", Toast.LENGTH_LONG).show()
             }
             ACTION_SCAN_WIDGET -> {
-                val missing = android.os.Build.VERSION.SDK_INT >= 31 &&
-                    (context.checkSelfPermission(android.Manifest.permission.BLUETOOTH_SCAN) != android.content.pm.PackageManager.PERMISSION_GRANTED ||
-                     context.checkSelfPermission(android.Manifest.permission.BLUETOOTH_CONNECT) != android.content.pm.PackageManager.PERMISSION_GRANTED)
+                val missing =
+                    context.checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) != android.content.pm.PackageManager.PERMISSION_GRANTED ||
+                    (android.os.Build.VERSION.SDK_INT >= 31 &&
+                        (context.checkSelfPermission(android.Manifest.permission.BLUETOOTH_SCAN) != android.content.pm.PackageManager.PERMISSION_GRANTED ||
+                         context.checkSelfPermission(android.Manifest.permission.BLUETOOTH_CONNECT) != android.content.pm.PackageManager.PERMISSION_GRANTED))
                 if (missing) {
-                    val app = Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    val app = Intent(context, MainActivity::class.java)
+                        .putExtra(MainActivity.EXTRA_SCAN_FROM_WIDGET, true)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                     context.startActivity(app)
                 } else {
                     try {
