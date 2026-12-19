@@ -72,12 +72,14 @@ class FastPairTrackingService : Service() {
         getTargetAddresses()
         val adapter = BluetoothAdapter.getDefaultAdapter()
         if (adapter == null || !adapter.isEnabled) {
-            updateNotificationText("Bluetooth כבוי — הפעילי Bluetooth כדי להמשיך")
+            updateNotificationText("Bluetooth כבוי — הפעל Bluetooth כדי להמשיך")
+            if (oneShotMode) finishOneShot(false, "error")
             return
         }
         val activeScanner = adapter.bluetoothLeScanner
         if (activeScanner == null) {
             updateNotificationText("סריקת Bluetooth LE אינה זמינה")
+            if (oneShotMode) finishOneShot(false, "error")
             return
         }
         scanner = activeScanner
@@ -91,6 +93,7 @@ class FastPairTrackingService : Service() {
             override fun onScanFailed(errorCode: Int) {
                 updateNotificationText("סריקת Bluetooth נכשלה (קוד $errorCode)")
                 getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean("active", false).apply()
+                if (oneShotMode) finishOneShot(false, "error")
             }
         }
         scanCallback = callback
@@ -114,9 +117,11 @@ class FastPairTrackingService : Service() {
         } catch (e: SecurityException) {
             scanCallback = null
             updateNotificationText("חסרה הרשאת מכשירים קרובים")
+            if (oneShotMode) finishOneShot(false, "error")
         } catch (e: Exception) {
             scanCallback = null
             updateNotificationText("לא ניתן להתחיל מעקב Bluetooth")
+            if (oneShotMode) finishOneShot(false, "error")
         }
     }
 
