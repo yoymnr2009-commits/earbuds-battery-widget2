@@ -43,46 +43,13 @@ class FastPairBatteryWidgetProvider : AppWidgetProvider() {
 
     override fun onReceive(context: Context, intent: Intent) {
         super.onReceive(context, intent)
-        if (intent.action == ACTION_OPEN_DETAILS) openDeviceDetails(context)
-    }
-
-    private fun openDeviceDetails(context: Context) {
-        // Only a notification explicitly identifying Fast Pair / this headset is trusted.
-        FastPairNotificationListener.refreshFromActiveNotifications()
-        val originalGoogleAction = BatteryStore.deviceDetailsIntent
-        if (originalGoogleAction != null) {
-            try {
-                originalGoogleAction.send()
-                return
-            } catch (_: Exception) {
-                BatteryStore.deviceDetailsIntent = null
-            }
-        }
-
-        // Proven fallback on the user's Galaxy A36: Google's Nearby saved-devices
-        // activity. Keep this exact route; the Silk activity is not equivalent.
-        if (tryLaunchGoogleActivity(
+        if (intent.action == ACTION_OPEN_DETAILS) {
+            FastPairNotificationListener.refreshFromActiveNotifications()
+            Toast.makeText(
                 context,
-                "com.google.android.gms.nearby.discovery.devices.DevicesListActivity"
-            )) return
-
-        Toast.makeText(
-            context,
-            "Google לא אפשרה לפתוח את מסכי המכשירים ישירות.",
-            Toast.LENGTH_LONG
-        ).show()
-    }
-
-    private fun tryLaunchGoogleActivity(context: Context, className: String): Boolean {
-        return try {
-            val intent = Intent().apply {
-                component = ComponentName("com.google.android.gms", className)
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
-            context.startActivity(intent)
-            true
-        } catch (_: Exception) {
-            false
+                "כדי לפתוח פרטי אוזניות, המתן לזיהוי Fast Pair ונסה שוב. לא נפתח מסך מכשירים כללי.",
+                Toast.LENGTH_LONG
+            ).show()
         }
     }
 
@@ -127,11 +94,21 @@ class FastPairBatteryWidgetProvider : AppWidgetProvider() {
             views.setTextViewText(R.id.tv_case_pct, "נרתיק: ${formatPct(state.casePct)}")
             views.setTextViewText(R.id.tv_left_pct, "שמאל: ${formatPct(state.leftPct)}")
 
-            val click = Intent(context, FastPairBatteryWidgetProvider::class.java).apply { action = ACTION_OPEN_DETAILS }
-            val pending = PendingIntent.getBroadcast(
-                context, 0, click, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-            )
-            views.setOnClickPendingIntent(R.id.widget_root, pending)
+            // Match the original working preview mechanism: bind Google's exact
+            // Fast Pair notification PendingIntent directly to the widget. Do not
+            // route through a receiver or fall back to the generic device list.
+            val directGoogleAction = BatteryStore.deviceDetailsIntent
+            if (directGoogleAction != null) {
+                views.setOnClickPendingIntent(R.id.widget_root, directGoogleAction)
+            } else {
+                val click = Intent(context, FastPairBatteryWidgetProvider::class.java).apply {
+                    action = ACTION_OPEN_DETAILS
+                }
+                val pending = PendingIntent.getBroadcast(
+                    context, 0, click, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                )
+                views.setOnClickPendingIntent(R.id.widget_root, pending)
+            }
             manager.updateAppWidget(id, views)
         }
 
