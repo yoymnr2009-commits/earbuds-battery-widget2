@@ -20,7 +20,8 @@ object RingRenderer {
         styleIndex: Int = 0,
         gradientStart: Int = 80,
         gradientEnd: Int = 10,
-        accentColor: Int = Color.parseColor("#2196F3")
+        accentColor: Int = Color.parseColor("#2196F3"),
+        dynamicColors: Boolean = true
     ): Bitmap {
         val bitmap = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
@@ -38,7 +39,7 @@ object RingRenderer {
         }
         val rect = RectF(cx - radius, cy - radius, cx + radius, cy + radius)
         val clamped = percent.coerceIn(0, 100)
-        val ringColor = batteryColor(percent, gradientStart, gradientEnd)
+        val ringColor = if (dynamicColors) batteryColor(percent, gradientStart, gradientEnd) else accentColor
 
         // Track behind the battery arc.
         val trackPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
