@@ -2,6 +2,7 @@ package com.yohanan.fastpairwidget
 
 import android.Manifest
 import android.content.Intent
+import android.content.res.ColorStateList
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
@@ -19,13 +20,14 @@ class MainActivity : AppCompatActivity() {
     private lateinit var tvStatus: TextView
     private lateinit var tvBluetoothDiagnostic: TextView
     private lateinit var btnBluetoothDiagnostic: Button
+    private lateinit var btnScanOnce: Button
     private var scanOnceAfterPermission = false
     private val uiHandler = android.os.Handler(android.os.Looper.getMainLooper())
     private val scanUiRefresh = object : Runnable {
         override fun run() {
             if (!::tvStatus.isInitialized) return
             updateDashboard()
-            if ((trackingPrefs.getString("scan_state", "") ?: "") == "scanning") {
+            if (shouldKeepScanUiRefreshing()) {
                 uiHandler.postDelayed(this, 700L)
             }
         }
@@ -40,6 +42,7 @@ class MainActivity : AppCompatActivity() {
         tvStatus = findViewById(R.id.tv_status)
         tvBluetoothDiagnostic = findViewById(R.id.tv_bluetooth_diagnostic)
         btnBluetoothDiagnostic = findViewById(R.id.btn_bluetooth_diagnostic)
+        btnScanOnce = findViewById(R.id.btn_scan_once)
 
         findViewById<ImageButton>(R.id.btn_settings).setOnClickListener {
             startActivity(Intent(this, SettingsActivity::class.java))
@@ -49,7 +52,7 @@ class MainActivity : AppCompatActivity() {
             Toast.makeText(this, "תצוגת הווידג׳ט רועננה", Toast.LENGTH_SHORT).show()
             updateDashboard()
         }
-        findViewById<Button>(R.id.btn_scan_once).setOnClickListener { requestPermissionsAndScanOnce() }
+        btnScanOnce.setOnClickListener { requestPermissionsAndScanOnce() }
         btnBluetoothDiagnostic.setOnClickListener {
             if (trackingPrefs.getBoolean("active", false)) stopLiveTracking() else requestPermissionsAndStartTracking()
         }
@@ -66,7 +69,7 @@ class MainActivity : AppCompatActivity() {
         if (::tvStatus.isInitialized) {
             refreshTrackingControls()
             updateDashboard()
-            if ((trackingPrefs.getString("scan_state", "") ?: "") == "scanning") {
+            if (shouldKeepScanUiRefreshing()) {
                 uiHandler.removeCallbacks(scanUiRefresh)
                 uiHandler.post(scanUiRefresh)
             }
@@ -178,11 +181,34 @@ class MainActivity : AppCompatActivity() {
         btnBluetoothDiagnostic.text = if (trackingPrefs.getBoolean("active", false)) "עצור מעקב חי" else "הפעל מעקב סוללה חי"
     }
 
+    private fun shouldKeepScanUiRefreshing(): Boolean {
+        val state = trackingPrefs.getString("scan_state", "") ?: ""
+        if (state == "scanning") return true
+        if (state != "success") return false
+        val finishedAt = trackingPrefs.getLong("scan_finished_at", 0L)
+        return finishedAt > 0L && System.currentTimeMillis() - finishedAt < 2_200L
+    }
+
     private fun updateDashboard() {
         val state = BatteryStore.load(this)
         val active = trackingPrefs.getBoolean("active", false)
         val scanState = trackingPrefs.getString("scan_state", "") ?: ""
         val listenerEnabled = NotificationManagerCompat.getEnabledListenerPackages(this).contains(packageName)
+        val scanButtonColor = when (scanState) {
+            "scanning" -> android.graphics.Color.rgb(33, 150, 243)
+            "success" -> android.graphics.Color.rgb(0, 200, 83)
+            "no_data", "error" -> android.graphics.Color.rgb(255, 152, 0)
+            else -> android.graphics.Color.rgb(33, 150, 243)
+        }
+        btnScanOnce.text = when (scanState) {
+            "scanning" -> "מתבצעת סריקה…"
+            "success" -> "הסריקה הצליחה ✓"
+            "no_data" -> "לא התקבל מידע — סרוק שוב"
+            "error" -> "הסריקה נכשלה — נסה שוב"
+            else -> "סרוק עכשיו"
+        }
+        btnScanOnce.isEnabled = scanState != "scanning"
+        btnScanOnce.backgroundTintList = ColorStateList.valueOf(scanButtonColor)
         tvStatus.text = when {
             active -> "מעקב חי פעיל"
             scanState == "scanning" -> "מתבצעת סריקה…"
