@@ -16,7 +16,12 @@ object RingRenderer {
         charging: Boolean,
         kind: Kind,
         sizePx: Int = 220,
-        thicknessLevel: Int = 1
+        thicknessLevel: Int = 1,
+        styleIndex: Int = 0,
+        gradientStart: Int = 80,
+        gradientEnd: Int = 10,
+        accentColor: Int = Color.parseColor("#2196F3"),
+        dynamicColors: Boolean = true
     ): Bitmap {
         val bitmap = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
@@ -24,25 +29,36 @@ object RingRenderer {
         val cx = sizePx / 2f
         val cy = sizePx * 0.54f
         val radius = sizePx * 0.36f
-        val stroke = sizePx * when (thicknessLevel.coerceIn(0, 2)) {
-            0 -> 0.045f
-            2 -> 0.090f
-            else -> 0.068f
+        val stroke = sizePx * when (styleIndex) {
+            2 -> 0.105f
+            else -> when (thicknessLevel.coerceIn(0, 2)) {
+                0 -> 0.040f
+                2 -> 0.090f
+                else -> 0.066f
+            }
         }
         val rect = RectF(cx - radius, cy - radius, cx + radius, cy + radius)
         val clamped = percent.coerceIn(0, 100)
-        val ringColor = batteryColor(percent)
+        val ringColor = if (dynamicColors) batteryColor(percent, gradientStart, gradientEnd) else accentColor
 
         // Track behind the battery arc.
         val trackPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
             strokeWidth = stroke
-            color = Color.argb(65, 255, 255, 255)
+            color = (accentColor and 0x00FFFFFF) or 0x33000000
         }
         canvas.drawOval(rect, trackPaint)
 
-        // Four separated quarters, all using the battery's current gradient color.
-        if (percent >= 0) {
+        // Samsung-like quarter arcs by default; minimal and glow modes use one arc.
+        if (percent >= 0 && styleIndex == 1) {
+            val arcPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.STROKE
+                strokeWidth = stroke
+                strokeCap = Paint.Cap.ROUND
+                color = ringColor
+            }
+            canvas.drawArc(rect, -90f, clamped * 3.6f, false, arcPaint)
+        } else if (percent >= 0) {
             for (index in 0..3) {
                 val segmentPercent = (clamped - index * 25).coerceIn(0, 25)
                 if (segmentPercent <= 0) continue
@@ -52,13 +68,14 @@ object RingRenderer {
                     strokeCap = Paint.Cap.ROUND
                     color = ringColor
                 }
+                if (styleIndex == 3) arcPaint.setShadowLayer(sizePx * 0.055f, 0f, 0f, ringColor)
                 val segmentSweep = (segmentPercent / 25f) * 84f
                 val segmentStart = -90f + index * 90f + 3f
                 canvas.drawArc(rect, segmentStart, segmentSweep, false, arcPaint)
             }
         }
 
-        drawCenterIcon(canvas, kind, cx, cy, sizePx)
+        drawCenterIcon(canvas, kind, cx, cy, sizePx, accentColor)
 
         val badgeY = cy - radius
         val badgeR = sizePx * 0.11f
@@ -105,26 +122,26 @@ object RingRenderer {
         return bitmap
     }
 
-    private fun batteryColor(percent: Int): Int {
+    private fun batteryColor(percent: Int, start: Int, end: Int): Int {
         if (percent < 0) return Color.parseColor("#80868B")
-        val stops = listOf(
-            100 to Color.parseColor("#00E676"),
-            50 to Color.parseColor("#00E676"),
-            35 to Color.parseColor("#FFEB3B"),
-            20 to Color.parseColor("#FF9800"),
-            5 to Color.parseColor("#F44336"),
-            0 to Color.parseColor("#B71C1C")
-        )
+        val high = start.coerceIn(1, 99)
+        val low = end.coerceIn(0, high - 1)
         val value = percent.coerceIn(0, 100)
-        for (i in 0 until stops.lastIndex) {
-            val (highPct, highColor) = stops[i]
-            val (lowPct, lowColor) = stops[i + 1]
-            if (value <= highPct && value >= lowPct) {
-                val fraction = (highPct - value).toFloat() / (highPct - lowPct).toFloat()
-                return blend(highColor, lowColor, fraction)
-            }
-        }
-        return stops.last().second
+        if (value >= high) return Color.parseColor("#00E676")
+        if (value <= low) return Color.parseColor("#F44336")
+        val colors = intArrayOf(
+            Color.parseColor("#00E676"),
+            Color.parseColor("#76FF03"),
+            Color.parseColor("#F4FF81"),
+            Color.parseColor("#FFEB3B"),
+            Color.parseColor("#FFCC80"),
+            Color.parseColor("#FF9800"),
+            Color.parseColor("#FF8A80"),
+            Color.parseColor("#F44336")
+        )
+        val progress = (high - value).toFloat() / (high - low).toFloat() * (colors.size - 1)
+        val index = progress.toInt().coerceIn(0, colors.lastIndex - 1)
+        return blend(colors[index], colors[index + 1], progress - index)
     }
 
     private fun blend(from: Int, to: Int, fraction: Float): Int {
@@ -136,7 +153,7 @@ object RingRenderer {
         return Color.argb(a, r, g, b)
     }
 
-    private fun drawCenterIcon(canvas: Canvas, kind: Kind, cx: Float, cy: Float, sizePx: Int) {
+    private fun drawCenterIcon(canvas: Canvas, kind: Kind, cx: Float, cy: Float, sizePx: Int, accentColor: Int) {
         val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.FILL
             color = Color.parseColor("#202124")
@@ -144,7 +161,7 @@ object RingRenderer {
         val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
             strokeWidth = sizePx * 0.012f
-            color = Color.parseColor("#9AA0A6")
+            color = accentColor
         }
         when (kind) {
             Kind.CASE -> {

@@ -2,7 +2,7 @@ name: Build Android APK
 
 on:
   push:
-    branches: [ main, first-version-fixes, stable-update-and-notification-memory ]
+    branches: [ main, first-version-fixes, stable-update-and-notification-memory, widget-customization-v2 ]
   pull_request:
     branches: [ main ]
   workflow_dispatch:

@@ -1,49 +1,75 @@
 <?xml version="1.0" encoding="utf-8"?>
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
-    android:layout_width="match_parent" android:layout_height="match_parent" android:fillViewport="true">
-    <LinearLayout
-        android:layout_width="match_parent" android:layout_height="wrap_content"
-        android:gravity="center_horizontal" android:layoutDirection="rtl"
-        android:orientation="vertical" android:padding="24dp">
-        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-            android:text="סוללת אוזניות" android:textSize="24sp" android:textStyle="bold" />
-        <TextView android:id="@+id/tv_status" android:layout_width="match_parent"
-            android:layout_height="wrap_content" android:layout_marginTop="12dp"
-            android:gravity="center" android:textSize="15sp" />
-        <Button android:id="@+id/btn_grant_access" android:layout_width="match_parent"
-            android:layout_height="wrap_content" android:layout_marginTop="16dp"
-            android:text="הרשאת התראות אופציונלית (לפתיחת פרטי Google)" />
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:fillViewport="true" android:background="?android:attr/colorBackground">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="vertical" android:layoutDirection="rtl" android:padding="20dp">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:gravity="center_vertical" android:orientation="horizontal">
+            <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content"
+                android:layout_weight="1" android:orientation="vertical">
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:text="soundcore P41i" android:textSize="25sp" android:textStyle="bold"
+                    android:textColor="?android:attr/textColorPrimary"/>
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:text="מעקב סוללה חכם" android:textSize="13sp"
+                    android:textColor="?android:attr/textColorSecondary"/>
+            </LinearLayout>
+            <ImageButton android:id="@+id/btn_settings" android:layout_width="48dp"
+                android:layout_height="48dp" android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="הגדרות" android:src="@android:drawable/ic_menu_preferences"
+                android:tint="?android:attr/textColorPrimary"/>
+        </LinearLayout>
+
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="20dp" android:padding="16dp" android:orientation="vertical"
+            android:background="@drawable/card_surface">
+            <TextView android:id="@+id/tv_status" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:text="ממתין לנתוני סוללה"
+                android:textSize="14sp" android:textColor="?android:attr/textColorSecondary"
+                android:gravity="center"/>
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:layout_marginTop="12dp" android:gravity="center" android:orientation="horizontal">
+                <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content"
+                    android:layout_weight="1" android:gravity="center" android:orientation="vertical">
+                    <ImageView android:id="@+id/img_ring_right" android:layout_width="76dp"
+                        android:layout_height="76dp" android:contentDescription="סוללה ימין"/>
+                    <TextView android:id="@+id/tv_right_pct" android:layout_width="wrap_content"
+                        android:layout_height="wrap_content" android:text="ימין --%" android:textStyle="bold"/>
+                </LinearLayout>
+                <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content"
+                    android:layout_weight="1" android:gravity="center" android:orientation="vertical">
+                    <ImageView android:id="@+id/img_ring_case" android:layout_width="76dp"
+                        android:layout_height="76dp" android:contentDescription="סוללת נרתיק"/>
+                    <TextView android:id="@+id/tv_case_pct" android:layout_width="wrap_content"
+                        android:layout_height="wrap_content" android:text="נרתיק --%" android:textStyle="bold"/>
+                </LinearLayout>
+                <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content"
+                    android:layout_weight="1" android:gravity="center" android:orientation="vertical">
+                    <ImageView android:id="@+id/img_ring_left" android:layout_width="76dp"
+                        android:layout_height="76dp" android:contentDescription="סוללה שמאל"/>
+                    <TextView android:id="@+id/tv_left_pct" android:layout_width="wrap_content"
+                        android:layout_height="wrap_content" android:text="שמאל --%" android:textStyle="bold"/>
+                </LinearLayout>
+            </LinearLayout>
+            <TextView android:id="@+id/tv_bluetooth_diagnostic" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:layout_marginTop="10dp"
+                android:gravity="center" android:textSize="12sp"
+                android:textColor="?android:attr/textColorSecondary"
+                android:text="פתח את מכסה הקופסה כדי לקבל שידור סוללה."/>
+        </LinearLayout>
+
         <Button android:id="@+id/btn_refresh" android:layout_width="match_parent"
-            android:layout_height="wrap_content" android:layout_marginTop="8dp"
-            android:text="רענון הווידג'ט עכשיו" />
+            android:layout_height="52dp" android:layout_marginTop="16dp"
+            android:text="רענן את הווידג׳ט" />
+        <Button android:id="@+id/btn_scan_once" android:layout_width="match_parent"
+            android:layout_height="52dp" android:layout_marginTop="8dp"
+            android:text="סרוק עכשיו" />
         <Button android:id="@+id/btn_bluetooth_diagnostic" android:layout_width="match_parent"
-            android:layout_height="wrap_content" android:layout_marginTop="8dp"
+            android:layout_height="52dp" android:layout_marginTop="8dp"
             android:text="הפעלת מעקב סוללה חי" />
-        <TextView android:id="@+id/tv_bluetooth_diagnostic"
-            android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:layout_marginTop="8dp" android:textSize="12sp"
-            android:textIsSelectable="true" android:text="המעקב החי יעדכן את הווידג׳ט ואת ההתראה בכל פעם שייקלט שידור סוללה חדש." />
-        <View android:layout_width="match_parent" android:layout_height="1dp"
-            android:layout_marginTop="22dp" android:layout_marginBottom="18dp" android:background="#44888888" />
         <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:text="התאמת מראה הווידג'ט" android:textSize="19sp" android:textStyle="bold" />
-        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:layout_marginTop="16dp" android:text="שקיפות הווידג'ט" />
-        <TextView android:id="@+id/tv_transparency_value" android:layout_width="match_parent"
-            android:layout_height="wrap_content" android:gravity="end" android:text="85% אטימות" />
-        <SeekBar android:id="@+id/seek_transparency" android:layout_width="match_parent"
-            android:layout_height="wrap_content" android:max="80" />
-        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:layout_marginTop="14dp" android:text="עובי טבעת הסוללה" />
-        <TextView android:id="@+id/tv_size_value" android:layout_width="match_parent"
-            android:layout_height="wrap_content" android:gravity="end" android:text="בינוני" />
-        <SeekBar android:id="@+id/seek_size" android:layout_width="match_parent"
-            android:layout_height="wrap_content" android:max="2" android:progress="1" />
-        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:layout_marginTop="8dp" android:text="דק  •  בינוני  •  עבה"
-            android:textSize="12sp" />
-        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:layout_marginTop="8dp" android:text="את ממדי הווידג'ט עצמו משנים בגרירה במסך הבית."
-            android:textSize="12sp" />
+            android:layout_marginTop="18dp" android:text="טיפ: לקבלת נתונים חדשים, פתח את מכסה הנרתיק והשאר אותו פתוח בזמן הסריקה."
+            android:textSize="12sp" android:textColor="?android:attr/textColorSecondary"/>
     </LinearLayout>
 </ScrollView>

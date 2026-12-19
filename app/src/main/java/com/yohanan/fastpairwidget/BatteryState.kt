@@ -15,10 +15,33 @@ data class BatteryState(
 
 object BatteryStore {
     private const val PREFS = "fastpair_battery_prefs"
+    private const val NAV_PREFS = "fastpair_navigation_memory"
 
-    // Keep Google's original Fast Pair notification action for the device-details screen.
+    // PendingIntent tokens are process-local capabilities. Keep the latest usable
+    // token in memory and persist only non-sensitive recovery metadata.
     @Volatile
     var deviceDetailsIntent: PendingIntent? = null
+        private set
+
+    @Volatile
+    var lastKnownDeviceDetailsIntent: PendingIntent? = null
+        private set
+
+    fun rememberDeviceDetailsIntent(context: Context, action: PendingIntent) {
+        val previous = deviceDetailsIntent
+        if (previous != null && previous != action) {
+            lastKnownDeviceDetailsIntent = previous
+        }
+        deviceDetailsIntent = action
+        context.getSharedPreferences(NAV_PREFS, Context.MODE_PRIVATE).edit()
+            .putBoolean("has_seen_fast_pair_action", true)
+            .putLong("last_action_seen_at", System.currentTimeMillis())
+            .apply()
+    }
+
+    fun clearCurrentDeviceDetailsIntent() {
+        deviceDetailsIntent = null
+    }
 
     fun save(context: Context, state: BatteryState) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
