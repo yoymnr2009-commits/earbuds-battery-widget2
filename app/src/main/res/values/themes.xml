@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.P41i" parent="Theme.AppCompat.DayNight.NoActionBar">
+        <item name="colorAccent">@color/p41i_blue</item>
+        <item name="android:colorAccent">@color/p41i_blue</item>
+        <item name="android:fontFamily">sans</item>
+        <item name="android:windowLightStatusBar">?attr/isLightTheme</item>
+        <item name="android:navigationBarColor">?android:attr/colorBackground</item>
+        <item name="android:statusBarColor">?android:attr/colorBackground</item>
+    </style>
+</resources>
