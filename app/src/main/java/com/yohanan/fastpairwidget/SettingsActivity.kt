@@ -50,8 +50,8 @@ class SettingsActivity : AppCompatActivity() {
     )
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        applySavedTheme()
         super.onCreate(savedInstanceState)
+        applySavedTheme()
         setContentView(R.layout.activity_settings)
 
         themeSpinner = findViewById(R.id.sp_theme)
