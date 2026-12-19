@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:fillViewport="true" android:background="?android:attr/colorBackground">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="vertical" android:layoutDirection="rtl" android:padding="20dp">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:gravity="center_vertical" android:orientation="horizontal">
+            <ImageButton android:id="@+id/btn_back" android:layout_width="48dp" android:layout_height="48dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:src="@android:drawable/ic_media_previous" android:contentDescription="חזרה"
+                android:tint="?android:attr/textColorPrimary"/>
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:text="הגדרות" android:textSize="25sp" android:textStyle="bold"
+                android:textColor="?android:attr/textColorPrimary"/>
+        </LinearLayout>
+
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="18dp" android:text="מראה האפליקציה" android:textSize="18sp" android:textStyle="bold"/>
+        <Spinner android:id="@+id/sp_theme" android:layout_width="match_parent" android:layout_height="52dp"/>
+        <View android:layout_width="match_parent" android:layout_height="1dp" android:layout_marginTop="14dp" android:background="#33888888"/>
+
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="18dp" android:text="הרשאות וחיבורים" android:textSize="18sp" android:textStyle="bold"/>
+        <androidx.appcompat.widget.SwitchCompat android:id="@+id/sw_notification_access"
+            android:layout_width="match_parent" android:layout_height="56dp" android:text="גישה להתראות Fast Pair"/>
+        <androidx.appcompat.widget.SwitchCompat android:id="@+id/sw_bluetooth_access"
+            android:layout_width="match_parent" android:layout_height="56dp" android:text="הרשאות Bluetooth ומכשירים קרובים"/>
+        <androidx.appcompat.widget.SwitchCompat android:id="@+id/sw_notification_permission"
+            android:layout_width="match_parent" android:layout_height="56dp" android:text="התראות סריקה"/>
+
+        <View android:layout_width="match_parent" android:layout_height="1dp" android:layout_marginTop="14dp" android:background="#33888888"/>
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="18dp" android:text="התאמה אישית של הווידג׳ט" android:textSize="18sp" android:textStyle="bold"/>
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:text="הגדרות נפרדות לכל ווידג׳ט שמותקן במסך הבית." android:textSize="12sp"
+            android:textColor="?android:attr/textColorSecondary"/>
+        <Spinner android:id="@+id/sp_widget" android:layout_width="match_parent" android:layout_height="52dp"/>
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="סגנון טבעות" android:layout_marginTop="10dp"/>
+        <Spinner android:id="@+id/sp_style" android:layout_width="match_parent" android:layout_height="52dp"/>
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="גודל הטבעות" android:layout_marginTop="10dp"/>
+        <Spinner android:id="@+id/sp_size" android:layout_width="match_parent" android:layout_height="52dp"/>
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="פריסת הווידג׳ט" android:layout_marginTop="10dp"/>
+        <Spinner android:id="@+id/sp_layout" android:layout_width="match_parent" android:layout_height="52dp"/>
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="ערכת צבעים" android:layout_marginTop="10dp"/>
+        <Spinner android:id="@+id/sp_palette" android:layout_width="match_parent" android:layout_height="52dp"/>
+        <EditText android:id="@+id/et_custom_color" android:layout_width="match_parent" android:layout_height="52dp"
+            android:hint="צבע HEX מותאם, לדוגמה #2196F3" android:inputType="text" android:maxLength="7"/>
+        <androidx.appcompat.widget.SwitchCompat android:id="@+id/sw_show_case"
+            android:layout_width="match_parent" android:layout_height="56dp" android:text="הצג את סוללת הנרתיק"/>
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:text="התחלת מעבר הצבע (ירוק)" android:layout_marginTop="10dp"/>
+        <TextView android:id="@+id/tv_gradient_start" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="80%"/>
+        <SeekBar android:id="@+id/seek_gradient_start" android:layout_width="match_parent" android:layout_height="wrap_content" android:max="99"/>
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:text="סיום מעבר הצבע (אדום)" android:layout_marginTop="8dp"/>
+        <TextView android:id="@+id/tv_gradient_end" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="10%"/>
+        <SeekBar android:id="@+id/seek_gradient_end" android:layout_width="match_parent" android:layout_height="wrap_content" android:max="98"/>
+        <ImageView android:id="@+id/img_preview" android:layout_width="104dp" android:layout_height="104dp"
+            android:layout_gravity="center" android:layout_marginTop="14dp" android:contentDescription="תצוגה מקדימה"/>
+        <Button android:id="@+id/btn_save" android:layout_width="match_parent" android:layout_height="54dp"
+            android:layout_marginTop="18dp" android:text="שמור והחל על הווידג׳ט"/>
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="8dp" android:layout_marginBottom="24dp"
+            android:text="הערה: שינוי הרשאות מתבצע דרך מסכי Android הרשמיים. המתג מציג את מצב ההרשאה בפועל."
+            android:textSize="12sp" android:textColor="?android:attr/textColorSecondary"/>
+    </LinearLayout>
+</ScrollView>
