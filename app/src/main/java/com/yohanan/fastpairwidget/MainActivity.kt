@@ -45,6 +45,10 @@ class MainActivity : AppCompatActivity() {
         }
         refreshTrackingControls()
         updateDashboard()
+        if (intent.getBooleanExtra(EXTRA_SCAN_FROM_WIDGET, false)) {
+            intent.removeExtra(EXTRA_SCAN_FROM_WIDGET)
+            requestPermissionsAndScanOnce()
+        }
     }
 
     override fun onResume() {
@@ -175,13 +179,26 @@ class MainActivity : AppCompatActivity() {
         findViewById<TextView>(R.id.tv_case_pct).text = "נרתיק  ${format(state.casePct)}"
         findViewById<TextView>(R.id.tv_left_pct).text = "שמאל  ${format(state.leftPct)}"
         val thickness = appearance.getInt("ring_thickness", 1)
-        findViewById<ImageView>(R.id.img_ring_right).setImageBitmap(RingRenderer.drawRing(state.rightPct, state.rightCharging, RingRenderer.Kind.RIGHT_BUD, thicknessLevel = thickness))
-        findViewById<ImageView>(R.id.img_ring_case).setImageBitmap(RingRenderer.drawRing(state.casePct, state.caseCharging, RingRenderer.Kind.CASE, thicknessLevel = thickness))
-        findViewById<ImageView>(R.id.img_ring_left).setImageBitmap(RingRenderer.drawRing(state.leftPct, state.leftCharging, RingRenderer.Kind.LEFT_BUD, thicknessLevel = thickness))
+        val style = appearance.getInt("style_index", 0)
+        val start = appearance.getInt("gradient_start", 80)
+        val end = appearance.getInt("gradient_end", 10)
+        val accent = when (appearance.getInt("palette_index", 0)) {
+            1 -> android.graphics.Color.parseColor("#00C853")
+            2 -> android.graphics.Color.parseColor("#9C27B0")
+            3 -> android.graphics.Color.parseColor("#FF9800")
+            4 -> try { android.graphics.Color.parseColor(appearance.getString("custom_color", "#2196F3")) } catch (_: Exception) { android.graphics.Color.BLUE }
+            else -> android.graphics.Color.parseColor("#2196F3")
+        }
+        findViewById<ImageView>(R.id.img_ring_right).setImageBitmap(RingRenderer.drawRing(state.rightPct, state.rightCharging, RingRenderer.Kind.RIGHT_BUD, thicknessLevel = thickness, styleIndex = style, gradientStart = start, gradientEnd = end, accentColor = accent))
+        findViewById<ImageView>(R.id.img_ring_case).setImageBitmap(RingRenderer.drawRing(state.casePct, state.caseCharging, RingRenderer.Kind.CASE, thicknessLevel = thickness, styleIndex = style, gradientStart = start, gradientEnd = end, accentColor = accent))
+        findViewById<ImageView>(R.id.img_ring_left).setImageBitmap(RingRenderer.drawRing(state.leftPct, state.leftCharging, RingRenderer.Kind.LEFT_BUD, thicknessLevel = thickness, styleIndex = style, gradientStart = start, gradientEnd = end, accentColor = accent))
         findViewById<ImageView>(R.id.img_ring_case).visibility =
             if (appearance.getBoolean("show_case", true)) android.view.View.VISIBLE else android.view.View.GONE
     }
 
     private fun format(value: Int) = if (value in 0..100) "$value%" else "--%"
-    companion object { private const val REQUEST_TRACKING_PERMISSIONS = 4102 }
+    companion object {
+        const val EXTRA_SCAN_FROM_WIDGET = "com.yohanan.fastpairwidget.EXTRA_SCAN_FROM_WIDGET"
+        private const val REQUEST_TRACKING_PERMISSIONS = 4102
+    }
 }
