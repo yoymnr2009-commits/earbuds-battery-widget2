@@ -26,7 +26,7 @@ class FastPairNotificationListener : NotificationListenerService() {
             sbn.notification?.contentIntent?.let {
                 // Keep the last valid Fast Pair action in process memory even if
                 // Google later removes the notification from the shade.
-                BatteryStore.deviceDetailsIntent = it
+                BatteryStore.rememberDeviceDetailsIntent(this, it)
                 FastPairBatteryWidgetProvider.updateAllWidgets(this)
             }
         }
@@ -50,7 +50,7 @@ class FastPairNotificationListener : NotificationListenerService() {
                 ?.maxByOrNull { it.postTime }
             val action = candidate?.notification?.contentIntent
             if (action != null) {
-                BatteryStore.deviceDetailsIntent = action
+                BatteryStore.rememberDeviceDetailsIntent(this, action)
                 FastPairBatteryWidgetProvider.updateAllWidgets(this)
                 true
             } else BatteryStore.deviceDetailsIntent != null
