@@ -58,7 +58,16 @@ class FastPairTrackingService : Service() {
     }
 
     private fun startTracking(oneShot: Boolean = false) {
-        if (scanCallback != null) return
+        if (scanCallback != null) {
+            if (oneShot) {
+                oneShotMode = true
+                getSharedPreferences(PREFS, MODE_PRIVATE).edit().putString("scan_state", "scanning").apply()
+                refreshHandler.removeCallbacks(oneShotTimeout)
+                refreshHandler.postDelayed(oneShotTimeout, ONE_SHOT_TIMEOUT_MS)
+                FastPairBatteryWidgetProvider.updateAllWidgets(this)
+            }
+            return
+        }
         oneShotMode = oneShot
         if (oneShotMode) {
             getSharedPreferences(PREFS, MODE_PRIVATE).edit()
@@ -247,6 +256,12 @@ class FastPairTrackingService : Service() {
             else "לא התקבל מידע חדש. נסה לפתוח את מכסה הקופסה"
         )
         FastPairBatteryWidgetProvider.updateAllWidgets(this)
+        if (success) {
+            refreshHandler.postDelayed({
+                getSharedPreferences(PREFS, MODE_PRIVATE).edit().putString("scan_state", "idle").apply()
+                FastPairBatteryWidgetProvider.updateAllWidgets(this)
+            }, 2_000L)
+        }
         stopTracking()
     }
 
