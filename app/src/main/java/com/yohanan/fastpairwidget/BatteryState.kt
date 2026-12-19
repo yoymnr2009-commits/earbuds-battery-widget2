@@ -28,8 +28,11 @@ object BatteryStore {
         private set
 
     fun rememberDeviceDetailsIntent(context: Context, action: PendingIntent) {
+        val previous = deviceDetailsIntent
+        if (previous != null && previous != action) {
+            lastKnownDeviceDetailsIntent = previous
+        }
         deviceDetailsIntent = action
-        lastKnownDeviceDetailsIntent = action
         context.getSharedPreferences(NAV_PREFS, Context.MODE_PRIVATE).edit()
             .putBoolean("has_seen_fast_pair_action", true)
             .putLong("last_action_seen_at", System.currentTimeMillis())
