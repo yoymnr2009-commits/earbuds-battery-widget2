@@ -20,6 +20,16 @@ class MainActivity : AppCompatActivity() {
     private lateinit var tvBluetoothDiagnostic: TextView
     private lateinit var btnBluetoothDiagnostic: Button
     private var scanOnceAfterPermission = false
+    private val uiHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private val scanUiRefresh = object : Runnable {
+        override fun run() {
+            if (!::tvStatus.isInitialized) return
+            updateDashboard()
+            if ((trackingPrefs.getString("scan_state", "") ?: "") == "scanning") {
+                uiHandler.postDelayed(this, 700L)
+            }
+        }
+    }
     private val trackingPrefs by lazy { getSharedPreferences("live_tracking", MODE_PRIVATE) }
     private val appearance by lazy { getSharedPreferences("widget_appearance", MODE_PRIVATE) }
 
@@ -56,7 +66,16 @@ class MainActivity : AppCompatActivity() {
         if (::tvStatus.isInitialized) {
             refreshTrackingControls()
             updateDashboard()
+            if ((trackingPrefs.getString("scan_state", "") ?: "") == "scanning") {
+                uiHandler.removeCallbacks(scanUiRefresh)
+                uiHandler.post(scanUiRefresh)
+            }
         }
+    }
+
+    override fun onPause() {
+        uiHandler.removeCallbacks(scanUiRefresh)
+        super.onPause()
     }
 
     private fun applySavedTheme() {
@@ -124,6 +143,8 @@ class MainActivity : AppCompatActivity() {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(intent) else startService(intent)
             tvBluetoothDiagnostic.text = "הסריקה החד-פעמית פעילה עד 12 שניות. פתח את מכסה הנרתיק."
             trackingPrefs.edit().putString("scan_state", "scanning").apply()
+            uiHandler.removeCallbacks(scanUiRefresh)
+            uiHandler.post(scanUiRefresh)
         } catch (e: Exception) {
             tvBluetoothDiagnostic.text = "לא ניתן להתחיל סריקה: ${e.javaClass.simpleName}"
         }
@@ -170,10 +191,17 @@ class MainActivity : AppCompatActivity() {
             scanState == "error" -> "הסריקה נכשלה — בדוק הרשאות ו-Bluetooth"
             else -> "נתוני הסוללה האחרונים שנקלטו"
         }
-        tvBluetoothDiagnostic.text = if (listenerEnabled) {
-            "גישה להתראות פעילה · ${state.deviceName}"
+        val scanHint = when (scanState) {
+            "scanning" -> "סריקה פעילה — פתח את מכסה הנרתיק והשאר אותו פתוח."
+            "success" -> "נקלט שידור סוללה חדש."
+            "no_data" -> "לא נקלט שידור חדש. הנתונים הקודמים נשמרו."
+            "error" -> "הסריקה נכשלה. בדוק Bluetooth והרשאות."
+            else -> if (active) "מעקב חי פעיל." else "מוכן לסריקה."
+        }
+        tvBluetoothDiagnostic.text = scanHint + if (listenerEnabled) {
+            " · גישה להתראות פעילה"
         } else {
-            "גישה להתראות אינה פעילה. ניתן להפעיל אותה בהגדרות."
+            " · גישה להתראות כבויה"
         }
         findViewById<TextView>(R.id.tv_right_pct).text = "ימין  ${format(state.rightPct)}"
         findViewById<TextView>(R.id.tv_case_pct).text = "נרתיק  ${format(state.casePct)}"
