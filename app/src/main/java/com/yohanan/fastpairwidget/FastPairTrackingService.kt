@@ -32,6 +32,14 @@ class FastPairTrackingService : Service() {
     private var oneShotMode = false
     private val oneShotTimeout = Runnable { finishOneShot(false, "no_data") }
     private val refreshHandler = Handler(Looper.getMainLooper())
+    private val scanPulseRunnable = object : Runnable {
+        override fun run() {
+            if ((getSharedPreferences(PREFS, MODE_PRIVATE).getString("scan_state", "") ?: "") == "scanning") {
+                FastPairBatteryWidgetProvider.updateAllWidgets(this@FastPairTrackingService)
+                refreshHandler.postDelayed(this, 420L)
+            }
+        }
+    }
     private val refreshRunnable = object : Runnable {
         override fun run() {
             // BLE scan remains continuous; this refreshes the widget from the latest verified values.
@@ -64,6 +72,8 @@ class FastPairTrackingService : Service() {
                 getSharedPreferences(PREFS, MODE_PRIVATE).edit().putString("scan_state", "scanning").apply()
                 refreshHandler.removeCallbacks(oneShotTimeout)
                 refreshHandler.postDelayed(oneShotTimeout, ONE_SHOT_TIMEOUT_MS)
+                refreshHandler.removeCallbacks(scanPulseRunnable)
+                refreshHandler.post(scanPulseRunnable)
                 FastPairBatteryWidgetProvider.updateAllWidgets(this)
             }
             return
@@ -72,6 +82,8 @@ class FastPairTrackingService : Service() {
         if (oneShotMode) {
             getSharedPreferences(PREFS, MODE_PRIVATE).edit()
                 .putString("scan_state", "scanning").apply()
+            refreshHandler.removeCallbacks(scanPulseRunnable)
+            refreshHandler.post(scanPulseRunnable)
         }
         createNotificationChannel()
         val initial = BatteryStore.load(this)
@@ -246,6 +258,7 @@ class FastPairTrackingService : Service() {
         if (!oneShotMode) return
         oneShotMode = false
         refreshHandler.removeCallbacks(oneShotTimeout)
+        refreshHandler.removeCallbacks(scanPulseRunnable)
         getSharedPreferences(PREFS, MODE_PRIVATE).edit()
             .putString("scan_state", state)
             .putLong("scan_finished_at", System.currentTimeMillis())
@@ -267,6 +280,7 @@ class FastPairTrackingService : Service() {
 
     private fun stopTracking() {
         refreshHandler.removeCallbacks(oneShotTimeout)
+        refreshHandler.removeCallbacks(scanPulseRunnable)
         try {
             val cb = scanCallback
             if (cb != null) scanner?.stopScan(cb)
@@ -285,6 +299,7 @@ class FastPairTrackingService : Service() {
             if (cb != null) scanner?.stopScan(cb)
         } catch (_: Exception) {}
         refreshHandler.removeCallbacks(refreshRunnable)
+        refreshHandler.removeCallbacks(scanPulseRunnable)
         scanCallback = null
         getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean("active", false).apply()
         super.onDestroy()
