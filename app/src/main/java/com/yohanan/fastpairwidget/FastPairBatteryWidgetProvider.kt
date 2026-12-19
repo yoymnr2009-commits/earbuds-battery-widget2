@@ -197,12 +197,11 @@ class FastPairBatteryWidgetProvider : AppWidgetProvider() {
             // PendingIntent on RemoteViews cannot recover if Google cancels it.
             val scanState = context.getSharedPreferences("live_tracking", Context.MODE_PRIVATE).getString("scan_state", "") ?: ""
             try {
-                views.setInt(R.id.btn_widget_scan, "setColorFilter", when (scanState) {
-                    "scanning" -> Color.parseColor("#2196F3")
-                    "success" -> Color.parseColor("#00C853")
-                    "no_data", "error" -> Color.parseColor("#FF9800")
-                    else -> accentColor
-                })
+                val pulsePhase = (android.os.SystemClock.uptimeMillis() / 420L).toInt()
+                views.setImageViewBitmap(
+                    R.id.btn_widget_scan,
+                    ScanIconRenderer.render(scanState, accentColor, pulsePhase)
+                )
                 val scanClick = Intent(context, FastPairBatteryWidgetProvider::class.java).setAction(ACTION_SCAN_WIDGET)
                 val scanPending = PendingIntent.getBroadcast(context, 7100 + id, scanClick,
                     PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
