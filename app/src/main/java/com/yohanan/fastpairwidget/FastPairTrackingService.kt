@@ -29,6 +29,8 @@ class FastPairTrackingService : Service() {
     private val fastPairUuid = ParcelUuid.fromString("0000fe2c-0000-1000-8000-00805f9b34fb")
     private val targetName = Regex("soundcore|P41i|A3937", RegexOption.IGNORE_CASE)
     private var lastState: BatteryState? = null
+    private var oneShotMode = false
+    private val oneShotTimeout = Runnable { finishOneShot(false, "no_data") }
     private val refreshHandler = Handler(Looper.getMainLooper())
     private val refreshRunnable = object : Runnable {
         override fun run() {
@@ -41,18 +43,27 @@ class FastPairTrackingService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent?.action == ACTION_STOP) {
-            stopTracking()
-            return START_NOT_STICKY
-        }
-        if (intent?.action == ACTION_START || intent == null) {
-            startTracking()
+        when (intent?.action) {
+            ACTION_STOP -> {
+                stopTracking()
+                return START_NOT_STICKY
+            }
+            ACTION_SCAN_ONCE -> {
+                startTracking(oneShot = true)
+                return START_NOT_STICKY
+            }
+            ACTION_START, null -> startTracking(oneShot = false)
         }
         return START_STICKY
     }
 
-    private fun startTracking() {
+    private fun startTracking(oneShot: Boolean = false) {
         if (scanCallback != null) return
+        oneShotMode = oneShot
+        if (oneShotMode) {
+            getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                .putString("scan_state", "scanning").apply()
+        }
         createNotificationChannel()
         val initial = BatteryStore.load(this)
         startAsForeground(buildNotification(initial))
@@ -92,8 +103,13 @@ class FastPairTrackingService : Service() {
             // include FE2C as Service Data without listing it in the UUID list.
             // A service-UUID scan filter silently drops those battery packets.
             activeScanner.startScan(null, settings, callback)
-            getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean("active", true).apply()
-            updateNotificationText("הסריקה פעילה — פתח את מכסה הקופסה כדי לקבל את שידור הסוללה")
+            getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                .putBoolean("active", !oneShotMode).apply()
+            updateNotificationText(
+                if (oneShotMode) "סריקה חד-פעמית פעילה — פתח את מכסה הקופסה"
+                else "הסריקה פעילה — פתח את מכסה הקופסה כדי לקבל את שידור הסוללה"
+            )
+            if (oneShotMode) refreshHandler.postDelayed(oneShotTimeout, ONE_SHOT_TIMEOUT_MS)
             FastPairBatteryWidgetProvider.updateAllWidgets(this)
         } catch (e: SecurityException) {
             scanCallback = null
@@ -138,10 +154,11 @@ class FastPairTrackingService : Service() {
         )
         if (updated != old) {
             BatteryStore.save(this, updated)
-            FastPairBatteryWidgetProvider.updateAllWidgets(this)
             updateNotification(updated)
             lastState = updated
         }
+        FastPairBatteryWidgetProvider.updateAllWidgets(this)
+        if (oneShotMode) finishOneShot(true, "success")
     }
 
     // Fast Pair Battery Notification encodes values in L, R, Case order.
@@ -211,7 +228,25 @@ class FastPairTrackingService : Service() {
         }
     }
 
+    private fun finishOneShot(success: Boolean, state: String) {
+        if (!oneShotMode) return
+        oneShotMode = false
+        refreshHandler.removeCallbacks(oneShotTimeout)
+        getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+            .putString("scan_state", state)
+            .putLong("scan_finished_at", System.currentTimeMillis())
+            .apply()
+        updateNotificationText(
+            if (success) "התקבל שידור סוללה חדש"
+            else if (state == "error") "סריקת Bluetooth נכשלה"
+            else "לא התקבל מידע חדש. נסה לפתוח את מכסה הקופסה"
+        )
+        FastPairBatteryWidgetProvider.updateAllWidgets(this)
+        stopTracking()
+    }
+
     private fun stopTracking() {
+        refreshHandler.removeCallbacks(oneShotTimeout)
         try {
             val cb = scanCallback
             if (cb != null) scanner?.stopScan(cb)
@@ -240,9 +275,11 @@ class FastPairTrackingService : Service() {
     companion object {
         const val ACTION_START = "com.yohanan.fastpairwidget.TRACK_START"
         const val ACTION_STOP = "com.yohanan.fastpairwidget.TRACK_STOP"
+        const val ACTION_SCAN_ONCE = "com.yohanan.fastpairwidget.SCAN_ONCE"
         private const val PREFS = "live_tracking"
         private const val CHANNEL_ID = "p41i_live_tracking"
         private const val NOTIFICATION_ID = 4171
         private const val REFRESH_INTERVAL_MS = 20_000L
+        private const val ONE_SHOT_TIMEOUT_MS = 12_000L
     }
 }
