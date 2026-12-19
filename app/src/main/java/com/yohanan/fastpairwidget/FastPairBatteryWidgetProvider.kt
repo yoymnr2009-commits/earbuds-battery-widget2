@@ -59,13 +59,8 @@ class FastPairBatteryWidgetProvider : AppWidgetProvider() {
             }
         }
 
-        // No valid headset-specific notification: try the headset Fast Pair screen first.
-        if (tryLaunchGoogleActivity(
-                context,
-                "com.google.android.gms.fastpair.devices.DevicesListSilkActivity"
-            )) return
-
-        // Last resort only: Google's general Nearby devices page.
+        // Proven fallback on the user's Galaxy A36: Google's Nearby saved-devices
+        // activity. Keep this exact route; the Silk activity is not equivalent.
         if (tryLaunchGoogleActivity(
                 context,
                 "com.google.android.gms.nearby.discovery.devices.DevicesListActivity"
