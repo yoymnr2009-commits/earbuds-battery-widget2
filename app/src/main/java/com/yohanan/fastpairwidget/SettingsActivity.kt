@@ -33,6 +33,7 @@ class SettingsActivity : AppCompatActivity() {
     private lateinit var bluetoothSwitch: SwitchCompat
     private lateinit var postNotificationSwitch: SwitchCompat
     private lateinit var showCaseSwitch: SwitchCompat
+    private lateinit var dynamicColorSwitch: SwitchCompat
     private lateinit var customColor: EditText
     private lateinit var startSeek: SeekBar
     private lateinit var endSeek: SeekBar
@@ -64,6 +65,7 @@ class SettingsActivity : AppCompatActivity() {
         bluetoothSwitch = findViewById(R.id.sw_bluetooth_access)
         postNotificationSwitch = findViewById(R.id.sw_notification_permission)
         showCaseSwitch = findViewById(R.id.sw_show_case)
+        dynamicColorSwitch = findViewById(R.id.sw_dynamic_color)
         customColor = findViewById(R.id.et_custom_color)
         startSeek = findViewById(R.id.seek_gradient_start)
         endSeek = findViewById(R.id.seek_gradient_end)
@@ -73,7 +75,7 @@ class SettingsActivity : AppCompatActivity() {
 
         findViewById<ImageButton>(R.id.btn_back).setOnClickListener { finish() }
         setupSpinner(themeSpinner, listOf("לפי המערכת", "בהיר", "כהה"))
-        setupSpinner(styleSpinner, listOf("Samsung קלאסי", "מינימלי דק", "טבעות עבות", "זוהר"))
+        setupSpinner(styleSpinner, listOf("Samsung מקורי", "מינימלי דק", "טבעות עבות", "זוהר"))
         setupSpinner(sizeSpinner, listOf("קטן", "רגיל", "גדול", "גדול מאוד"))
         setupSpinner(layoutSpinner, listOf("שלוש טבעות בשורה", "פריסה אנכית", "קומפקטי"))
         setupSpinner(paletteSpinner, listOf("כחול", "ירוק", "סגול", "כתום", "צבע מותאם אישית"))
@@ -129,6 +131,7 @@ class SettingsActivity : AppCompatActivity() {
             postNotificationSwitch.post { refreshPermissionSwitches() }
         }
         showCaseSwitch.setOnCheckedChangeListener { _, _ -> updatePreview() }
+        dynamicColorSwitch.setOnCheckedChangeListener { _, _ -> updatePreview() }
         startSeek.setOnSeekBarChangeListener(seekListener)
         endSeek.setOnSeekBarChangeListener(seekListener)
         styleSpinner.onItemSelectedListener = simpleSelection { updatePreview() }
@@ -138,6 +141,11 @@ class SettingsActivity : AppCompatActivity() {
         customColor.setOnFocusChangeListener { _, hasFocus -> if (!hasFocus) updatePreview() }
 
         findViewById<Button>(R.id.btn_save).setOnClickListener { saveWidgetSettings() }
+        findViewById<Button>(R.id.btn_refresh_widget).setOnClickListener {
+            if (selectedWidgetId >= 0) FastPairBatteryWidgetProvider.updateWidgetById(this, selectedWidgetId)
+            else FastPairBatteryWidgetProvider.updateAllWidgets(this)
+            Toast.makeText(this, "הווידג׳ט רוענן.", Toast.LENGTH_SHORT).show()
+        }
         loadWidgetSettings()
         refreshPermissionSwitches()
     }
@@ -160,6 +168,7 @@ class SettingsActivity : AppCompatActivity() {
         layoutSpinner.setSelection(p.getInt("layout_index", 0).coerceIn(0, 2))
         paletteSpinner.setSelection(p.getInt("palette_index", 0).coerceIn(0, 4))
         showCaseSwitch.isChecked = p.getBoolean("show_case", true)
+        dynamicColorSwitch.isChecked = p.getBoolean("dynamic_color", true)
         startSeek.progress = p.getInt("gradient_start", 80).coerceIn(1, 99)
         endSeek.progress = p.getInt("gradient_end", 10).coerceIn(0, 98)
         customColor.setText(p.getString("custom_color", "#2196F3"))
@@ -185,6 +194,7 @@ class SettingsActivity : AppCompatActivity() {
             .putInt("layout_index", layoutSpinner.selectedItemPosition)
             .putInt("palette_index", paletteSpinner.selectedItemPosition)
             .putBoolean("show_case", showCaseSwitch.isChecked)
+            .putBoolean("dynamic_color", dynamicColorSwitch.isChecked)
             .putInt("gradient_start", start)
             .putInt("gradient_end", end)
             .putString("custom_color", color)
@@ -221,7 +231,8 @@ class SettingsActivity : AppCompatActivity() {
             pct, false, RingRenderer.Kind.RIGHT_BUD, thicknessLevel = thickness,
             styleIndex = style, gradientStart = startSeek.progress.coerceAtLeast(1),
             gradientEnd = endSeek.progress.coerceAtMost(startSeek.progress - 1),
-            accentColor = accent
+            accentColor = accent,
+            dynamicColors = dynamicColorSwitch.isChecked
         ))
         updateGradientLabels()
     }
