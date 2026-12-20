@@ -51,12 +51,25 @@ class MainActivity : AppCompatActivity() {
         transparency.setOnSeekBarChangeListener(listener); thickness.setOnSeekBarChangeListener(listener)
         findViewById<Button>(R.id.btn_grant_access).setOnClickListener { startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
         findViewById<Button>(R.id.btn_refresh).setOnClickListener { FastPairBatteryWidgetProvider.updateAllWidgets(this); updateStatusText() }
+        findViewById<Button>(R.id.btn_open_target).setOnClickListener { showTargetPicker() }
         btnBluetoothDiagnostic.setOnClickListener {
             if (trackingPrefs.getBoolean("active", false)) stopLiveTracking() else requestPermissionsAndStartTracking()
         }
         btnCheckUpdates.setOnClickListener { checkForUpdates(showNoUpdate = true) }
         refreshTrackingControls()
         checkForUpdates(showNoUpdate = false)
+    }
+    private fun showTargetPicker() {
+        val selected = FastPairDeviceNavigation.selectedTarget(this)
+        AlertDialog.Builder(this)
+            .setTitle("בחירת מסך לפתיחה מהווידג׳ט")
+            .setSingleChoiceItems(FastPairDeviceNavigation.targetLabels, selected) { dialog, which ->
+                FastPairDeviceNavigation.saveTarget(this, which)
+                dialog.dismiss()
+                Toast.makeText(this, "נשמר: ${FastPairDeviceNavigation.targetLabels[which]}", Toast.LENGTH_LONG).show()
+            }
+            .setNegativeButton("ביטול", null)
+            .show()
     }
     private fun checkForUpdates(showNoUpdate: Boolean) {
         btnCheckUpdates.isEnabled = false
