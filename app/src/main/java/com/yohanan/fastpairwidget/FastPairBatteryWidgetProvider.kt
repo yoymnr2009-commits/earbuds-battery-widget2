@@ -48,7 +48,16 @@ class FastPairBatteryWidgetProvider : AppWidgetProvider() {
             ACTION_OPEN_DETAILS -> {
                 // Bootstrap path for widgets created before a Google action was captured.
                 FastPairNotificationListener.refreshFromActiveNotifications(context)
-                FastPairDeviceNavigation.open(context, BatteryStore.deviceDetailsIntent)
+                val savedWrapper = FastPairActionVault.existing(context)
+                if (savedWrapper != null) {
+                    try {
+                        savedWrapper.send()
+                    } catch (_: Exception) {
+                        FastPairDeviceNavigation.open(context, BatteryStore.deviceDetailsIntent)
+                    }
+                } else {
+                    FastPairDeviceNavigation.open(context, BatteryStore.deviceDetailsIntent)
+                }
             }
             ACTION_OPEN_SAVED_DETAILS -> {
                 // The system-held wrapper carries the original Google token even
@@ -105,9 +114,8 @@ class FastPairBatteryWidgetProvider : AppWidgetProvider() {
             views.setTextViewText(R.id.tv_case_pct, "נרתיק: ${formatPct(state.casePct)}")
             views.setTextViewText(R.id.tv_left_pct, "שמאל: ${formatPct(state.leftPct)}")
 
-            // Preview 2.0 used a direct widget Broadcast PendingIntent.
-            // Prefer a direct activity PendingIntent backed by Google's original
-            // action. It remains held by Android after this app process is killed.
+            // Use the system-held broadcast wrapper when available. Its embedded
+            // Google action survives this app process being killed.
             val durableAction = FastPairActionVault.existing(context)
                 ?: BatteryStore.deviceDetailsIntent?.let { FastPairActionVault.capture(context, it) }
             val pending = durableAction ?: run {
