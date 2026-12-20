@@ -52,29 +52,26 @@ class MainActivity : AppCompatActivity() {
         transparency.setOnSeekBarChangeListener(listener); thickness.setOnSeekBarChangeListener(listener)
         findViewById<Button>(R.id.btn_grant_access).setOnClickListener { startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
         findViewById<Button>(R.id.btn_refresh).setOnClickListener { FastPairBatteryWidgetProvider.updateAllWidgets(this); updateStatusText() }
-        findViewById<Button>(R.id.btn_open_target).setOnClickListener { startLearningFlow() }
+        findViewById<Button>(R.id.btn_test_saved_action).setOnClickListener {
+            if (FastPairActionVault.existing(this) == null) {
+                Toast.makeText(this, "עדיין לא נשמרה פעולת Google. חבר את P41i והמתן להתראת Fast Pair.", Toast.LENGTH_LONG).show()
+            } else {
+                AlertDialog.Builder(this)
+                    .setTitle("בדיקת שמירת קיצור הדרך")
+                    .setMessage("הבדיקה תסגור את תהליך האפליקציה בלבד — לא תבצע עצירה כפויה ולא תמחק נתונים. אחרי שהאפליקציה תיסגר, לחץ על הווידג׳ט. אם הוא יפתח את פרטי P41i, השמירה שרדה את סגירת התהליך.")
+                    .setNegativeButton("ביטול", null)
+                    .setPositiveButton("סגור ובדוק") { _, _ ->
+                        android.os.Process.killProcess(android.os.Process.myPid())
+                    }
+                    .show()
+            }
+        }
         btnBluetoothDiagnostic.setOnClickListener {
             if (trackingPrefs.getBoolean("active", false)) stopLiveTracking() else requestPermissionsAndStartTracking()
         }
         btnCheckUpdates.setOnClickListener { checkForUpdates(showNoUpdate = true) }
         refreshTrackingControls()
         checkForUpdates(showNoUpdate = false)
-    }
-
-    private fun startLearningFlow() {
-        if (!FastPairLearningService.isEnabled(this)) {
-            AlertDialog.Builder(this)
-                .setTitle("נדרשת הפעלת שירות הלימוד")
-                .setMessage("כדי להציג כפתור צף וללמוד את מסלול הלחיצות בתוך Fast Pair, צריך להפעיל את שירות הנגישות של האפליקציה. השירות פועל רק מול Google Fast Pair ושומר את מסלול הלחיצות במכשיר.")
-                .setNegativeButton("ביטול", null)
-                .setPositiveButton("פתיחת הגדרות") { _, _ -> startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
-                .show()
-            return
-        }
-        FastPairLearningService.beginLearning(this)
-        FastPairNotificationListener.refreshFromActiveNotifications()
-        FastPairDeviceNavigation.openForLearning(this, BatteryStore.deviceDetailsIntent)
-        Toast.makeText(this, "נווט עכשיו לעמוד פרטי Soundcore P41i ולחץ על הכפתור הצף ״שמור עמוד זה״.", Toast.LENGTH_LONG).show()
     }
 
     private fun checkForUpdates(showNoUpdate: Boolean) {

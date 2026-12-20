@@ -14,14 +14,11 @@
         <Button android:id="@+id/btn_grant_access" android:layout_width="match_parent"
             android:layout_height="wrap_content" android:layout_marginTop="16dp"
             android:text="הרשאת התראות אופציונלית (לפתיחת פרטי Google)" />
-        <Button android:id="@+id/btn_open_target" android:layout_width="match_parent"
-            android:layout_height="wrap_content" android:layout_marginTop="8dp"
-            android:text="לימוד ושמירת עמוד ל־P41i" />
-        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:text="לחץ כדי להתחיל לימוד, נווט לעמוד פרטי האוזניות ולחץ על הכפתור הצף ״שמור עמוד זה״."
-            android:textSize="12sp" android:layout_marginTop="4dp" />
         <Button android:id="@+id/btn_refresh" android:layout_width="match_parent"
             android:layout_height="wrap_content" android:layout_marginTop="8dp" android:text="רענון הווידג'ט עכשיו" />
+        <Button android:id="@+id/btn_test_saved_action" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:layout_marginTop="8dp"
+            android:text="בדיקת שמירת קיצור הדרך לאחר סגירת התהליך" />
         <Button android:id="@+id/btn_bluetooth_diagnostic" android:layout_width="match_parent"
             android:layout_height="wrap_content" android:layout_marginTop="8dp" android:text="הפעלת מעקב סוללה חי" />
         <TextView android:id="@+id/tv_bluetooth_diagnostic" android:layout_width="match_parent"

@@ -2,5 +2,4 @@
     <string name="app_name">P41i Preview 2.0 Plus</string>
     <string name="widget_name">soundcore P41i – Preview Plus</string>
     <string name="widget_desc">מציג את טבעות הסוללה של ימין, נרתיק ושמאל ופותח את פרטי המכשיר בלחיצה</string>
-    <string name="learning_service_description">לימוד ושחזור מסלול הלחיצות שבחרת בתוך Google Fast Pair. המסלול נשמר במכשיר בלבד.</string>
 </resources>
