@@ -26,7 +26,7 @@ object FastPairDeviceNavigation {
     }
 
     private fun sendGoogleAction(action: PendingIntent?): Boolean {
-        if (action == null) return false
+        if (action == null || action.creatorPackage != "com.google.android.gms") return false
         return try {
             if (Build.VERSION.SDK_INT >= 34) {
                 // The widget tap is the user action; explicitly contribute BAL
