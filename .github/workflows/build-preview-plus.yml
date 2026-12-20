@@ -36,6 +36,18 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      - name: Read app version
+        id: app_version
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION_CODE="$(sed -n 's/.*versionCode = \\([0-9]*\\).*/\\1/p' app/build.gradle.kts | head -n 1)"
+          VERSION_NAME="$(sed -n 's/.*versionName = "\\([^"]*\\)".*/\\1/p' app/build.gradle.kts | head -n 1)"
+          test -n "$VERSION_CODE"
+          test -n "$VERSION_NAME"
+          echo "version_code=$VERSION_CODE" >> "$GITHUB_OUTPUT"
+          echo "version_name=$VERSION_NAME" >> "$GITHUB_OUTPUT"
+
       - name: Install Android SDK packages
         shell: bash
         run: |
@@ -60,7 +72,7 @@ jobs:
           test -s "$RUNNER_TEMP/p41i-previewplus.jks"
           echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/p41i-previewplus.jks" >> "$GITHUB_ENV"
 
-      - name: Build and verify signed APK
+      - name: Build, verify and prepare signed APK
         env:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
@@ -72,19 +84,20 @@ jobs:
           test -s "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep -F "package: name='com.yohanan.fastpairwidget.previewplus'"
+          cp "$APK" "P41i-Preview-2.0-Plus.apk"
 
       - name: Publish versioned update release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: previewplus-v${{ vars.PREVIEW_PLUS_VERSION_NAME || '2.0.0' }}
-          name: P41i Preview 2.0 Plus ${{ vars.PREVIEW_PLUS_VERSION_NAME || '2.0.0' }}
+          tag_name: previewplus-v${{ steps.app_version.outputs.version_name }}
+          name: P41i Preview 2.0 Plus ${{ steps.app_version.outputs.version_name }}
           target_commitish: preview-2.0-plus
           body: |
             עדכון לאפליקציית P41i Preview 2.0 Plus.
 
-            versionCode: 1
+            versionCode: ${{ steps.app_version.outputs.version_code }}
 
             העדכון נחתם באותו מפתח קבוע של האפליקציה.
-          files: app/build/outputs/apk/release/app-release.apk
+          files: P41i-Preview-2.0-Plus.apk
           fail_on_unmatched_files: true
           make_latest: false
