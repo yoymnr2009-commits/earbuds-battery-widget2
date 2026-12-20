@@ -26,7 +26,7 @@ class DeviceDetailsRouterActivity : Activity() {
         }
 
         // If the embedded action was canceled, refresh and try a newer live action.
-        FastPairNotificationListener.refreshFromActiveNotifications()
+        FastPairNotificationListener.refreshFromActiveNotifications(this)
         val currentAction = BatteryStore.deviceDetailsIntent
         if (currentAction != null &&
             currentAction !== embeddedAction &&
