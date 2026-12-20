@@ -52,6 +52,20 @@ class MainActivity : AppCompatActivity() {
         transparency.setOnSeekBarChangeListener(listener); thickness.setOnSeekBarChangeListener(listener)
         findViewById<Button>(R.id.btn_grant_access).setOnClickListener { startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
         findViewById<Button>(R.id.btn_refresh).setOnClickListener { FastPairBatteryWidgetProvider.updateAllWidgets(this); updateStatusText() }
+        findViewById<Button>(R.id.btn_test_saved_action).setOnClickListener {
+            if (FastPairActionVault.existing(this) == null) {
+                Toast.makeText(this, "עדיין לא נשמרה פעולת Google. חבר את P41i והמתן להתראת Fast Pair.", Toast.LENGTH_LONG).show()
+            } else {
+                AlertDialog.Builder(this)
+                    .setTitle("בדיקת שמירת קיצור הדרך")
+                    .setMessage("הבדיקה תסגור את תהליך האפליקציה בלבד — לא תבצע עצירה כפויה ולא תמחק נתונים. אחרי שהאפליקציה תיסגר, לחץ על הווידג׳ט. אם הוא יפתח את פרטי P41i, השמירה שרדה את סגירת התהליך.")
+                    .setNegativeButton("ביטול", null)
+                    .setPositiveButton("סגור ובדוק") { _, _ ->
+                        android.os.Process.killProcess(android.os.Process.myPid())
+                    }
+                    .show()
+            }
+        }
         btnBluetoothDiagnostic.setOnClickListener {
             if (trackingPrefs.getBoolean("active", false)) stopLiveTracking() else requestPermissionsAndStartTracking()
         }
