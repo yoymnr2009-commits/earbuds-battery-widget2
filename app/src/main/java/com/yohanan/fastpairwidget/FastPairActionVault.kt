@@ -1,9 +1,11 @@
 package com.yohanan.fastpairwidget
 
+import android.app.ActivityOptions
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 
 /**
  * Keeps Google's original Fast Pair action inside a system-owned PendingIntent.
@@ -26,6 +28,19 @@ object FastPairActionVault {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
 
+    /**
+     * Android 15+ requires an explicit creator opt-in for a PendingIntent that
+     * may launch an Activity. This token is only installed on the user's widget.
+     */
+    private fun creatorOptions(): android.os.Bundle? =
+        if (Build.VERSION.SDK_INT >= 34) {
+            ActivityOptions.makeBasic()
+                .setPendingIntentCreatorBackgroundActivityStartMode(
+                    ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED
+                )
+                .toBundle()
+        } else null
+
     /** Creates or refreshes the system-held wrapper with the latest Google action. */
     fun capture(context: Context, googleAction: PendingIntent): PendingIntent {
         val intent = wrapperIntent(context).putExtra(EXTRA_GOOGLE_ACTION, googleAction)
@@ -33,7 +48,8 @@ object FastPairActionVault {
             context,
             REQUEST_CODE,
             intent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            creatorOptions()
         )
     }
 
@@ -47,12 +63,13 @@ object FastPairActionVault {
             context,
             REQUEST_CODE,
             wrapperIntent(context),
-            PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE
+            PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE,
+            creatorOptions()
         )
 
     @Suppress("DEPRECATION")
     fun googleActionFrom(intent: Intent): PendingIntent? =
-        if (android.os.Build.VERSION.SDK_INT >= 33) {
+        if (Build.VERSION.SDK_INT >= 33) {
             intent.getParcelableExtra(EXTRA_GOOGLE_ACTION, PendingIntent::class.java)
         } else {
             intent.getParcelableExtra(EXTRA_GOOGLE_ACTION)
