@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">P41i – מעקב סוללה יציב</string>
-    <string name="widget_name">soundcore P41i – יציב</string>
+    <string name="app_name">P41i Preview 2.0 Plus</string>
+    <string name="widget_name">soundcore P41i – Preview Plus</string>
     <string name="widget_desc">מציג את טבעות הסוללה של ימין, נרתיק ושמאל ופותח את פרטי המכשיר בלחיצה</string>
 </resources>
