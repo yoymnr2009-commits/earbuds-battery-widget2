@@ -49,11 +49,12 @@ object FastPairActionVault {
         )
 
     @Suppress("DEPRECATION")
-    fun googleActionFrom(intent: Intent): PendingIntent? =
+    fun googleActionFrom(intent: Intent): PendingIntent? {
         val action = if (android.os.Build.VERSION.SDK_INT >= 33) {
             intent.getParcelableExtra(EXTRA_GOOGLE_ACTION, PendingIntent::class.java)
         } else {
             intent.getParcelableExtra(EXTRA_GOOGLE_ACTION)
         }
-        action?.takeIf { it.creatorPackage == GOOGLE_PACKAGE }
+        return action?.takeIf { it.creatorPackage == GOOGLE_PACKAGE }
+    }
 }
