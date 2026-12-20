@@ -1,6 +1,8 @@
 package com.yohanan.fastpairwidget
 
+import android.app.ActivityOptions
 import android.app.PendingIntent
+import android.os.Build
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -34,8 +36,19 @@ object FastPairDeviceNavigation {
     }
 
     private fun send(action: PendingIntent?): Boolean = try {
-        action?.send()
-        action != null
+        if (action == null) return false
+        if (Build.VERSION.SDK_INT >= 34) {
+            // This call occurs directly after a user taps the home-screen widget.
+            val options = ActivityOptions.makeBasic()
+                .setPendingIntentBackgroundActivityStartMode(
+                    ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED
+                )
+                .toBundle()
+            action.send(options)
+        } else {
+            action.send()
+        }
+        true
     } catch (_: Exception) {
         false
     }
