@@ -3,6 +3,7 @@
     android:accessibilityEventTypes="typeViewClicked|typeWindowStateChanged|typeWindowContentChanged"
     android:accessibilityFeedbackType="feedbackGeneric"
     android:accessibilityFlags="flagReportViewIds|flagRetrieveInteractiveWindows"
+    android:packageNames="com.google.android.gms"
     android:canRetrieveWindowContent="true"
     android:description="@string/learning_service_description"
     android:notificationTimeout="100" />
