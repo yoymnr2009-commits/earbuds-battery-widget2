@@ -24,22 +24,24 @@ object FastPairDeviceNavigation {
         }
     }
 
-    private fun send(action: PendingIntent?): Boolean = try {
+    private fun send(action: PendingIntent?): Boolean {
         if (action == null) return false
-        if (Build.VERSION.SDK_INT >= 34) {
-            // This call occurs directly after a user taps the home-screen widget.
-            val options = ActivityOptions.makeBasic()
-                .setPendingIntentBackgroundActivityStartMode(
-                    ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED
-                )
-                .toBundle()
-            action.send(options)
-        } else {
-            action.send()
+        return try {
+            if (Build.VERSION.SDK_INT >= 34) {
+                // This call occurs directly after a user taps the home-screen widget.
+                val options = ActivityOptions.makeBasic()
+                    .setPendingIntentBackgroundActivityStartMode(
+                        ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED
+                    )
+                    .toBundle()
+                action.send(options)
+            } else {
+                action.send()
+            }
+            true
+        } catch (_: Exception) {
+            false
         }
-        true
-    } catch (_: Exception) {
-        false
     }
 
     private fun launchFastPair(context: Context): Boolean = try {
