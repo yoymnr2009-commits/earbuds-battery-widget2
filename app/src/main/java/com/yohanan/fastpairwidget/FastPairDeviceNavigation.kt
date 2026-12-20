@@ -24,17 +24,6 @@ object FastPairDeviceNavigation {
         }
     }
 
-    fun openForLearning(context: Context, action: PendingIntent?) {
-        val durableAction = FastPairActionVault.existing(context)
-            ?: action?.let { FastPairActionVault.capture(context, it) }
-        val opened = send(durableAction) || send(action) || launchFastPair(context)
-        if (!opened) {
-            context.getSharedPreferences(FastPairLearningService.PREFS, Context.MODE_PRIVATE)
-                .edit().putBoolean(FastPairLearningService.KEY_LEARNING, false).apply()
-            Toast.makeText(context, "לא ניתן לפתוח את Fast Pair. פתח את האוזניות ונסה שוב.", Toast.LENGTH_LONG).show()
-        }
-    }
-
     private fun send(action: PendingIntent?): Boolean = try {
         if (action == null) return false
         if (Build.VERSION.SDK_INT >= 34) {
