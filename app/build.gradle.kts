@@ -13,12 +13,12 @@ android {
     compileSdk = 35
 
     defaultConfig {
-        // Separate stable package: does not replace or interfere with existing installs.
-        applicationId = "com.yohanan.fastpairwidget.stable"
+        // Permanent identity for the separate Preview 2.0 Plus installation.
+        applicationId = "com.yohanan.fastpairwidget.previewplus"
         minSdk = 26
         targetSdk = 35
-        versionCode = 11
-        versionName = "2.0"
+        versionCode = 1
+        versionName = "2.0.0"
     }
 
     signingConfigs {
@@ -27,7 +27,7 @@ android {
             !signingKeyAlias.isNullOrBlank() &&
             !signingKeyPassword.isNullOrBlank()
         ) {
-            create("stableRelease") {
+            create("previewPlusRelease") {
                 storeFile = file(signingStore)
                 storePassword = signingStorePassword
                 keyAlias = signingKeyAlias
@@ -38,14 +38,13 @@ android {
 
     buildTypes {
         debug {
-            // Preview installs alongside both the old app and the stable app.
-            applicationIdSuffix = ".preview"
-            versionNameSuffix = "-preview"
+            applicationIdSuffix = ".debug"
+            versionNameSuffix = "-debug"
         }
         release {
             isMinifyEnabled = false
-            if (signingConfigs.findByName("stableRelease") != null) {
-                signingConfig = signingConfigs.getByName("stableRelease")
+            if (signingConfigs.findByName("previewPlusRelease") != null) {
+                signingConfig = signingConfigs.getByName("previewPlusRelease")
             }
         }
     }
