@@ -16,6 +16,9 @@
         <Button android:id="@+id/btn_grant_access" android:layout_width="match_parent"
             android:layout_height="wrap_content" android:layout_marginTop="16dp"
             android:text="הרשאת התראות אופציונלית (לפתיחת פרטי Google)" />
+        <Button android:id="@+id/btn_open_target" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:layout_marginTop="8dp"
+            android:text="בחירת מסך לפתיחה מהווידג׳ט" />
         <Button android:id="@+id/btn_refresh" android:layout_width="match_parent"
             android:layout_height="wrap_content" android:layout_marginTop="8dp"
             android:text="רענון הווידג'ט עכשיו" />
