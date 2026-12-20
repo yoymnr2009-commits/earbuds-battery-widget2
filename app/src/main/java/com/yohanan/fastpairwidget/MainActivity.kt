@@ -20,6 +20,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var btnCheckUpdates: Button
     private val prefs by lazy { getSharedPreferences("widget_appearance", MODE_PRIVATE) }
     private val trackingPrefs by lazy { getSharedPreferences("live_tracking", MODE_PRIVATE) }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
@@ -51,7 +52,7 @@ class MainActivity : AppCompatActivity() {
         transparency.setOnSeekBarChangeListener(listener); thickness.setOnSeekBarChangeListener(listener)
         findViewById<Button>(R.id.btn_grant_access).setOnClickListener { startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
         findViewById<Button>(R.id.btn_refresh).setOnClickListener { FastPairBatteryWidgetProvider.updateAllWidgets(this); updateStatusText() }
-        findViewById<Button>(R.id.btn_open_target).setOnClickListener { showTargetPicker() }
+        findViewById<Button>(R.id.btn_open_target).setOnClickListener { startLearningFlow() }
         btnBluetoothDiagnostic.setOnClickListener {
             if (trackingPrefs.getBoolean("active", false)) stopLiveTracking() else requestPermissionsAndStartTracking()
         }
@@ -59,18 +60,23 @@ class MainActivity : AppCompatActivity() {
         refreshTrackingControls()
         checkForUpdates(showNoUpdate = false)
     }
-    private fun showTargetPicker() {
-        val selected = FastPairDeviceNavigation.selectedTarget(this)
-        AlertDialog.Builder(this)
-            .setTitle("בחירת מסך לפתיחה מהווידג׳ט")
-            .setSingleChoiceItems(FastPairDeviceNavigation.targetLabels, selected) { dialog, which ->
-                FastPairDeviceNavigation.saveTarget(this, which)
-                dialog.dismiss()
-                Toast.makeText(this, "נשמר: ${FastPairDeviceNavigation.targetLabels[which]}", Toast.LENGTH_LONG).show()
-            }
-            .setNegativeButton("ביטול", null)
-            .show()
+
+    private fun startLearningFlow() {
+        if (!FastPairLearningService.isEnabled(this)) {
+            AlertDialog.Builder(this)
+                .setTitle("נדרשת הפעלת שירות הלימוד")
+                .setMessage("כדי להציג כפתור צף וללמוד את מסלול הלחיצות בתוך Fast Pair, צריך להפעיל את שירות הנגישות של האפליקציה. השירות פועל רק מול Google Fast Pair ושומר את מסלול הלחיצות במכשיר.")
+                .setNegativeButton("ביטול", null)
+                .setPositiveButton("פתיחת הגדרות") { _, _ -> startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+                .show()
+            return
+        }
+        FastPairLearningService.beginLearning(this)
+        FastPairNotificationListener.refreshFromActiveNotifications()
+        FastPairDeviceNavigation.openForLearning(this, BatteryStore.deviceDetailsIntent)
+        Toast.makeText(this, "נווט עכשיו לעמוד פרטי Soundcore P41i ולחץ על הכפתור הצף ״שמור עמוד זה״.", Toast.LENGTH_LONG).show()
     }
+
     private fun checkForUpdates(showNoUpdate: Boolean) {
         btnCheckUpdates.isEnabled = false
         btnCheckUpdates.text = "בודקת עדכונים…"
@@ -84,19 +90,18 @@ class MainActivity : AppCompatActivity() {
                     } else {
                         val notes = update.notes.replace(Regex("(?m)^versionCode:.*$"), "").trim()
                         AlertDialog.Builder(this)
-                            .setTitle("נמצא עדכון ${update.versionName}")
+                            .setTitle("נמצא עדכון " + update.versionName)
                             .setMessage((if (notes.isBlank()) "גרסה חדשה זמינה להתקנה." else notes) + "\n\nהעדכון יותקן מעל האפליקציה הקיימת וישמור על הנתונים והווידג'ט.")
                             .setNegativeButton("אחר כך", null)
                             .setPositiveButton("הורדה והתקנה") { _, _ -> downloadUpdate(update) }
                             .show()
                     }
                 },
-                onFailure = {
-                    if (showNoUpdate) Toast.makeText(this, "לא ניתן לבדוק עדכונים: ${it.message}", Toast.LENGTH_LONG).show()
-                }
+                onFailure = { if (showNoUpdate) Toast.makeText(this, "לא ניתן לבדוק עדכונים: " + it.message, Toast.LENGTH_LONG).show() }
             )
         }
     }
+
     private fun downloadUpdate(update: AppUpdate) {
         btnCheckUpdates.isEnabled = false
         btnCheckUpdates.text = "מורידה עדכון…"
@@ -109,10 +114,12 @@ class MainActivity : AppCompatActivity() {
             )
         }
     }
+
     override fun onResume() {
         super.onResume()
         if (::tvStatus.isInitialized) { refreshTrackingControls(); updateStatusText() }
     }
+
     private fun requestPermissionsAndStartTracking() {
         val required = mutableListOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.ACCESS_FINE_LOCATION)
         if (Build.VERSION.SDK_INT >= 33) required.add(Manifest.permission.POST_NOTIFICATIONS)
@@ -120,6 +127,7 @@ class MainActivity : AppCompatActivity() {
         if (missing.isNotEmpty()) { requestPermissions(missing.toTypedArray(), REQUEST_TRACKING_PERMISSIONS); return }
         startLiveTracking()
     }
+
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == REQUEST_TRACKING_PERMISSIONS) {
@@ -131,24 +139,28 @@ class MainActivity : AppCompatActivity() {
             else tvBluetoothDiagnostic.text = "נדרשות הרשאות Bluetooth ומיקום מדויק כדי למנוע סינון של שידורי BLE."
         }
     }
+
     private fun startLiveTracking() {
         try {
             val intent = Intent(this, FastPairTrackingService::class.java).setAction(FastPairTrackingService.ACTION_START)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(intent) else startService(intent)
             trackingPrefs.edit().putBoolean("active", true).apply()
             tvBluetoothDiagnostic.text = "הסריקה פעילה. פתח עכשיו את מכסה הקופסה והשאר אותה פתוחה כמה שניות כדי שהאוזניות ישדרו את שלושת ערכי הסוללה."
-        } catch (e: Exception) { tvBluetoothDiagnostic.text = "לא ניתן להפעיל מעקב חי: ${e.javaClass.simpleName}" }
+        } catch (e: Exception) { tvBluetoothDiagnostic.text = "לא ניתן להפעיל מעקב חי: " + e.javaClass.simpleName }
         refreshTrackingControls(); updateStatusText()
     }
+
     private fun stopLiveTracking() {
         try { startService(Intent(this, FastPairTrackingService::class.java).setAction(FastPairTrackingService.ACTION_STOP)) } catch (_: Exception) {}
         trackingPrefs.edit().putBoolean("active", false).apply()
         tvBluetoothDiagnostic.text = "המעקב החי הופסק."
         refreshTrackingControls(); updateStatusText()
     }
+
     private fun refreshTrackingControls() {
         btnBluetoothDiagnostic.text = if (trackingPrefs.getBoolean("active", false)) "עצירת המעקב החי" else "הפעלת מעקב סוללה חי"
     }
+
     private fun updateStatusText() {
         val enabled = NotificationManagerCompat.getEnabledListenerPackages(this).contains(packageName)
         val nearbyGranted = Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
@@ -159,12 +171,13 @@ class MainActivity : AppCompatActivity() {
         val state = BatteryStore.load(this)
         val hasData = state.rightPct in 0..100 || state.casePct in 0..100 || state.leftPct in 0..100
         tvStatus.text = when {
-            active -> "מעקב Bluetooth חי פעיל. פתח את מכסה הקופסה כדי לקבל שידור Fast Pair.\nימין: ${format(state.rightPct)} | נרתיק: ${format(state.casePct)} | שמאל: ${format(state.leftPct)}"
-            hasData -> "נשמרו נתוני סוללה אחרונים של ${state.deviceName}.\nימין: ${format(state.rightPct)} | נרתיק: ${format(state.casePct)} | שמאל: ${format(state.leftPct)}"
+            active -> "מעקב Bluetooth חי פעיל. פתח את מכסה הקופסה כדי לקבל שידור Fast Pair.\nימין: " + format(state.rightPct) + " | נרתיק: " + format(state.casePct) + " | שמאל: " + format(state.leftPct)
+            hasData -> "נשמרו נתוני סוללה אחרונים של " + state.deviceName + ".\nימין: " + format(state.rightPct) + " | נרתיק: " + format(state.casePct) + " | שמאל: " + format(state.leftPct)
             !nearbyGranted -> "חסרה הרשאת מכשירים קרובים או מיקום מדויק. יש לאפשר אותן כדי לסרוק BLE."
             else -> "המעקב החי כבוי. הפעל אותו ואז פתח את מכסה הקופסה."
         } + if (enabled) "\nגישה להתראות פעילה." else "\nגישה להתראות של Google אופציונלית ומשמשת לפתיחת פרטי המכשיר."
     }
+
     private fun format(value: Int) = if (value in 0..100) "$value%" else "--%"
     companion object { private const val REQUEST_TRACKING_PERMISSIONS = 4102 }
 }
