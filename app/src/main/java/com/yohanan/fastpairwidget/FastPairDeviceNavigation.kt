@@ -8,27 +8,29 @@ import android.content.Context
 import android.content.Intent
 import android.widget.Toast
 
-/** Opens the system-held Google action first, then uses the legacy fallbacks. */
+/**
+ * Replays Google's original notification PendingIntent directly, preserving
+ * the exact navigation path that worked in Preview 2.0.
+ */
 object FastPairDeviceNavigation {
     fun open(context: Context, deviceDetailsAction: PendingIntent?) {
-        // Do not replay any learned UI route on the normal widget tap.
-        // The stored Google action itself is the exact device-details destination.
-        val durableAction = FastPairActionVault.existing(context)
-            ?: deviceDetailsAction?.let { FastPairActionVault.capture(context, it) }
-        val opened = send(durableAction) ||
-            send(deviceDetailsAction) ||
-            launchFastPair(context)
-
+        val action = deviceDetailsAction ?: BatteryStore.deviceDetailsIntent
+        val opened = sendGoogleAction(action) || launchFastPair(context)
         if (!opened) {
-            Toast.makeText(context, "לא ניתן לפתוח את Fast Pair כרגע.", Toast.LENGTH_LONG).show()
+            Toast.makeText(
+                context,
+                "לא נמצאה פעולת Google תקפה לפתיחת פרטי Soundcore P41i.",
+                Toast.LENGTH_LONG
+            ).show()
         }
     }
 
-    private fun send(action: PendingIntent?): Boolean {
+    private fun sendGoogleAction(action: PendingIntent?): Boolean {
         if (action == null) return false
         return try {
             if (Build.VERSION.SDK_INT >= 34) {
-                // This call occurs directly after a user taps the home-screen widget.
+                // The widget tap is the user action; explicitly contribute BAL
+                // privileges because the original Google PI is sent by a receiver.
                 val options = ActivityOptions.makeBasic()
                     .setPendingIntentBackgroundActivityStartMode(
                         ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED
