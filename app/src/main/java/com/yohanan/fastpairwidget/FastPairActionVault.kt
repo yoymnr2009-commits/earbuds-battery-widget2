@@ -22,11 +22,8 @@ object FastPairActionVault {
         Intent(context, DeviceDetailsRouterActivity::class.java).apply {
             action = ACTION_REPLAY_GOOGLE_ACTION
             data = Uri.parse("p41i-fastpair://saved-google-action/v1")
-            addFlags(
-                Intent.FLAG_ACTIVITY_NEW_TASK or
-                    Intent.FLAG_ACTIVITY_CLEAR_TOP or
-                    Intent.FLAG_ACTIVITY_SINGLE_TOP
-            )
+            // A fresh standard Activity instance must process each saved action.
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
 
     /** Creates or refreshes the system-held wrapper with the latest Google action. */
