@@ -1,6 +1,7 @@
 package com.yohanan.fastpairwidget
 
 import android.app.Activity
+import android.app.PendingIntent
 import android.content.ActivityNotFoundException
 import android.content.ComponentName
 import android.content.Intent
@@ -8,13 +9,26 @@ import android.os.Bundle
 import android.widget.Toast
 
 /**
- * Opens the exact Google Fast Pair device-details activity.
- * Deliberately does not fall back to Google's generic Nearby devices list.
+ * Replays Google's original headset-specific Fast Pair notification action.
+ * The NotificationListener caches this PendingIntent before the notification
+ * is dismissed. Only if no cached action is available do we try the exact
+ * Fast Pair activity directly; never open the generic Nearby device list.
  */
 class DeviceDetailsRouterActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
+        // Refresh from currently active notifications without clearing the
+        // last headset-specific PendingIntent when its notification is gone.
+        FastPairNotificationListener.refreshFromActiveNotifications()
+
+        val savedAction = BatteryStore.deviceDetailsIntent
+        if (savedAction != null && sendSavedGoogleAction(savedAction)) {
+            finish()
+            return
+        }
+
+        // Fallback only when the original notification action is unavailable.
         val target = ComponentName(
             "com.google.android.gms",
             "com.google.android.gms.fastpair.devices.DevicesListSilkActivity"
@@ -37,10 +51,24 @@ class DeviceDetailsRouterActivity : Activity() {
         }
     }
 
+    private fun sendSavedGoogleAction(action: PendingIntent): Boolean {
+        return try {
+            action.send()
+            true
+        } catch (_: PendingIntent.CanceledException) {
+            if (BatteryStore.deviceDetailsIntent === action) {
+                BatteryStore.deviceDetailsIntent = null
+            }
+            false
+        } catch (_: Exception) {
+            false
+        }
+    }
+
     private fun showUnavailable() {
         Toast.makeText(
             this,
-            "Google Fast Pair לא מאפשר לפתוח ישירות את עמוד פרטי המכשיר במכשיר הזה.",
+            "לא נמצאה פעולת Fast Pair שמורה, ו-Google לא מאפשרת לפתוח ישירות את עמוד פרטי המכשיר.",
             Toast.LENGTH_LONG
         ).show()
         finish()
