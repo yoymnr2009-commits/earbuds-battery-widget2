@@ -1,8 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent" android:layout_height="match_parent" android:fillViewport="true">
-    <LinearLayout
-        android:layout_width="match_parent" android:layout_height="wrap_content"
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
         android:gravity="center_horizontal" android:layoutDirection="rtl"
         android:orientation="vertical" android:padding="24dp">
         <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
@@ -11,23 +10,22 @@
             android:layout_height="wrap_content" android:layout_marginTop="12dp"
             android:gravity="center" android:textSize="15sp" />
         <Button android:id="@+id/btn_check_updates" android:layout_width="match_parent"
-            android:layout_height="wrap_content" android:layout_marginTop="12dp"
-            android:text="בדיקת עדכונים" />
+            android:layout_height="wrap_content" android:layout_marginTop="12dp" android:text="בדיקת עדכונים" />
         <Button android:id="@+id/btn_grant_access" android:layout_width="match_parent"
             android:layout_height="wrap_content" android:layout_marginTop="16dp"
             android:text="הרשאת התראות אופציונלית (לפתיחת פרטי Google)" />
         <Button android:id="@+id/btn_open_target" android:layout_width="match_parent"
             android:layout_height="wrap_content" android:layout_marginTop="8dp"
-            android:text="בחירת מסך לפתיחה מהווידג׳ט" />
+            android:text="לימוד ושמירת עמוד ל־P41i" />
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:text="לחץ כדי להתחיל לימוד, נווט לעמוד פרטי האוזניות ולחץ על הכפתור הצף ״שמור עמוד זה״."
+            android:textSize="12sp" android:layout_marginTop="4dp" />
         <Button android:id="@+id/btn_refresh" android:layout_width="match_parent"
-            android:layout_height="wrap_content" android:layout_marginTop="8dp"
-            android:text="רענון הווידג'ט עכשיו" />
+            android:layout_height="wrap_content" android:layout_marginTop="8dp" android:text="רענון הווידג'ט עכשיו" />
         <Button android:id="@+id/btn_bluetooth_diagnostic" android:layout_width="match_parent"
-            android:layout_height="wrap_content" android:layout_marginTop="8dp"
-            android:text="הפעלת מעקב סוללה חי" />
-        <TextView android:id="@+id/tv_bluetooth_diagnostic"
-            android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:layout_marginTop="8dp" android:textSize="12sp"
+            android:layout_height="wrap_content" android:layout_marginTop="8dp" android:text="הפעלת מעקב סוללה חי" />
+        <TextView android:id="@+id/tv_bluetooth_diagnostic" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:layout_marginTop="8dp" android:textSize="12sp"
             android:textIsSelectable="true" android:text="המעקב החי יעדכן את הווידג׳ט ואת ההתראה בכל פעם שייקלט שידור סוללה חדש." />
         <View android:layout_width="match_parent" android:layout_height="1dp"
             android:layout_marginTop="22dp" android:layout_marginBottom="18dp" android:background="#44888888" />
@@ -46,10 +44,8 @@
         <SeekBar android:id="@+id/seek_size" android:layout_width="match_parent"
             android:layout_height="wrap_content" android:max="2" android:progress="1" />
         <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:layout_marginTop="8dp" android:text="דק  •  בינוני  •  עבה"
-            android:textSize="12sp" />
+            android:layout_marginTop="8dp" android:text="דק  •  בינוני  •  עבה" android:textSize="12sp" />
         <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:layout_marginTop="8dp" android:text="את ממדי הווידג'ט עצמו משנים בגרירה במסך הבית."
-            android:textSize="12sp" />
+            android:layout_marginTop="8dp" android:text="את ממדי הווידג'ט עצמו משנים בגרירה במסך הבית." android:textSize="12sp" />
     </LinearLayout>
 </ScrollView>
