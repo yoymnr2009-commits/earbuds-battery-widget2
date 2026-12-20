@@ -52,6 +52,7 @@ class FastPairNotificationListener : NotificationListenerService() {
             if (action != null) {
                 BatteryStore.deviceDetailsIntent = action
                 FastPairActionVault.capture(this, action)
+                FastPairBatteryWidgetProvider.updateAllWidgets(this)
                 true
             } else {
                 // The system-held wrapper can outlive this app process and
@@ -67,8 +68,10 @@ class FastPairNotificationListener : NotificationListenerService() {
 
     private fun isSpecificFastPairNotification(sbn: StatusBarNotification): Boolean {
         val text = collectText(sbn.notification).joinToString(" ").lowercase()
-        return listOf("soundcore", "p41i", "a3937", "fast pair", "fastpair")
-            .any { text.contains(it) }
+        // Require the exact headset identity. A generic Google "Fast Pair"
+        // notification must never overwrite the P41i action.
+        text.contains("p41i") || text.contains("a3937") ||
+            (text.contains("soundcore") && (text.contains("fast pair") || text.contains("fastpair")))
     }
 
     private fun collectText(notification: Notification): List<String> {
@@ -99,12 +102,14 @@ class FastPairNotificationListener : NotificationListenerService() {
         @Volatile
         private var activeService: FastPairNotificationListener? = null
 
-        fun refreshFromActiveNotifications(): Boolean {
+        fun refreshFromActiveNotifications(context: android.content.Context? = null): Boolean {
             return try {
                 activeService?.scanActiveNotifications()
-                    ?: (false)
+                    ?: (context?.let { FastPairActionVault.existing(it) != null }
+                        ?: (BatteryStore.deviceDetailsIntent != null))
             } catch (_: Exception) {
-                false
+                context?.let { FastPairActionVault.existing(it) != null }
+                    ?: (BatteryStore.deviceDetailsIntent != null)
             }
         }
     }
