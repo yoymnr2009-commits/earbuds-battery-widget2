@@ -41,8 +41,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          VERSION_CODE="$(awk '/versionCode = / {gsub(/[^0-9]/, \"\", $0); print; exit}' app/build.gradle.kts)"
-          VERSION_NAME="$(awk -F '\"' '/versionName = / {print $2; exit}' app/build.gradle.kts)"
+          VERSION_CODE="$(awk '/versionCode = / {gsub(/[^0-9]/, "", $0); print; exit}' app/build.gradle.kts)"
+          VERSION_NAME="$(awk -F '"' '/versionName = / {print $2; exit}' app/build.gradle.kts)"
           test -n "$VERSION_CODE"
           test -n "$VERSION_NAME"
           echo "version_code=$VERSION_CODE" >> "$GITHUB_OUTPUT"
