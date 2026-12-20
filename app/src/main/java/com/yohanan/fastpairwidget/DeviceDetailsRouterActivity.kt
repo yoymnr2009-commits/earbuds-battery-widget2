@@ -1,11 +1,13 @@
 package com.yohanan.fastpairwidget
 
 import android.app.Activity
+import android.app.ActivityOptions
 import android.app.PendingIntent
 import android.content.ActivityNotFoundException
 import android.content.ComponentName
 import android.content.Intent
 import android.os.Bundle
+import android.os.Build
 import android.widget.Toast
 
 /**
@@ -62,7 +64,17 @@ class DeviceDetailsRouterActivity : Activity() {
 
     private fun sendGoogleAction(action: PendingIntent): Boolean {
         return try {
-            action.send()
+            if (Build.VERSION.SDK_INT >= 34) {
+                // The router is visible because it was opened by the widget tap.
+                val options = ActivityOptions.makeBasic()
+                    .setPendingIntentBackgroundActivityStartMode(
+                        ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED
+                    )
+                    .toBundle()
+                action.send(options)
+            } else {
+                action.send()
+            }
             true
         } catch (_: PendingIntent.CanceledException) {
             if (BatteryStore.deviceDetailsIntent === action) {
