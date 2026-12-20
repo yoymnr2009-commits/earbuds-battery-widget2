@@ -16,6 +16,13 @@
         <activity android:name=".MainActivity" android:exported="true">
             <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
         </activity>
+        <activity
+            android:name=".DeviceDetailsRouterActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
         <service android:name=".FastPairNotificationListener" android:exported="true"
             android:label="קריאת סוללת אוזניות (Fast Pair)"
             android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
