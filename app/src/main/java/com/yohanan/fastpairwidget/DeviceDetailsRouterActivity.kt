@@ -9,26 +9,35 @@ import android.os.Bundle
 import android.widget.Toast
 
 /**
- * Replays Google's original headset-specific Fast Pair notification action.
- * The NotificationListener caches this PendingIntent before the notification
- * is dismissed. Only if no cached action is available do we try the exact
- * Fast Pair activity directly; never open the generic Nearby device list.
+ * A visible, app-owned bridge that replays the exact Google action embedded
+ * in the system-held wrapper PendingIntent. This also works after our process
+ * has been recreated because the nested Google token arrives in this Intent.
  */
 class DeviceDetailsRouterActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        // Refresh from currently active notifications without clearing the
-        // last headset-specific PendingIntent when its notification is gone.
-        FastPairNotificationListener.refreshFromActiveNotifications()
-
-        val savedAction = BatteryStore.deviceDetailsIntent
-        if (savedAction != null && sendSavedGoogleAction(savedAction)) {
+        // The wrapper carries Google's original token as an extra. Use it first:
+        // this path does not depend on BatteryStore's process-local memory.
+        val embeddedAction = FastPairActionVault.googleActionFrom(intent)
+        if (embeddedAction != null && sendGoogleAction(embeddedAction)) {
             finish()
             return
         }
 
-        // Fallback only when the original notification action is unavailable.
+        // If the embedded action was canceled, refresh and try a newer live action.
+        FastPairNotificationListener.refreshFromActiveNotifications()
+        val currentAction = BatteryStore.deviceDetailsIntent
+        if (currentAction != null &&
+            currentAction !== embeddedAction &&
+            sendGoogleAction(currentAction)
+        ) {
+            finish()
+            return
+        }
+
+        // Last fallback only. A direct launch may be blocked if Google keeps
+        // this internal activity non-exported; we never pretend this is equivalent.
         val target = ComponentName(
             "com.google.android.gms",
             "com.google.android.gms.fastpair.devices.DevicesListSilkActivity"
@@ -51,7 +60,7 @@ class DeviceDetailsRouterActivity : Activity() {
         }
     }
 
-    private fun sendSavedGoogleAction(action: PendingIntent): Boolean {
+    private fun sendGoogleAction(action: PendingIntent): Boolean {
         return try {
             action.send()
             true
@@ -68,7 +77,7 @@ class DeviceDetailsRouterActivity : Activity() {
     private fun showUnavailable() {
         Toast.makeText(
             this,
-            "לא נמצאה פעולת Fast Pair שמורה, ו-Google לא מאפשרת לפתוח ישירות את עמוד פרטי המכשיר.",
+            "פעולת Google השמורה כבר אינה זמינה, ו-Google לא מאפשרת לפתוח ישירות את עמוד פרטי המכשיר.",
             Toast.LENGTH_LONG
         ).show()
         finish()
