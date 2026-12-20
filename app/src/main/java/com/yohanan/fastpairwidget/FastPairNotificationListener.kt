@@ -70,8 +70,7 @@ class FastPairNotificationListener : NotificationListenerService() {
         val text = collectText(sbn.notification).joinToString(" ").lowercase()
         // Require the exact headset identity. A generic Google "Fast Pair"
         // notification must never overwrite the P41i action.
-        text.contains("p41i") || text.contains("a3937") ||
-            (text.contains("soundcore") && (text.contains("fast pair") || text.contains("fastpair")))
+        text.contains("soundcore") || text.contains("p41i") || text.contains("a3937")
     }
 
     private fun collectText(notification: Notification): List<String> {
