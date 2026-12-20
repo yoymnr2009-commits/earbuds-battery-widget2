@@ -44,15 +44,28 @@ class FastPairBatteryWidgetProvider : AppWidgetProvider() {
     // A widget tap is delivered as ACTION_OPEN_DETAILS to this provider.
     override fun onReceive(context: Context, intent: Intent) {
         super.onReceive(context, intent)
-        if (intent.action == ACTION_OPEN_DETAILS) {
-            // Refresh first, then pass the newly captured Google PendingIntent.
-            FastPairNotificationListener.refreshFromActiveNotifications(context)
-            FastPairDeviceNavigation.open(context, BatteryStore.deviceDetailsIntent)
+        when (intent.action) {
+            ACTION_OPEN_DETAILS -> {
+                // Bootstrap path for widgets created before a Google action was captured.
+                FastPairNotificationListener.refreshFromActiveNotifications(context)
+                FastPairDeviceNavigation.open(context, BatteryStore.deviceDetailsIntent)
+            }
+            ACTION_OPEN_SAVED_DETAILS -> {
+                // The system-held wrapper carries the original Google token even
+                // when this receiver starts in a brand-new app process.
+                val embeddedAction = FastPairActionVault.googleActionFrom(intent)
+                FastPairNotificationListener.refreshFromActiveNotifications(context)
+                FastPairDeviceNavigation.open(
+                    context,
+                    embeddedAction ?: BatteryStore.deviceDetailsIntent
+                )
+            }
         }
     }
 
     companion object {
         const val ACTION_OPEN_DETAILS = "com.yohanan.fastpairwidget.ACTION_OPEN_DETAILS"
+        const val ACTION_OPEN_SAVED_DETAILS = "com.yohanan.fastpairwidget.ACTION_OPEN_SAVED_DETAILS"
 
         fun updateAllWidgets(context: Context) {
             val manager = AppWidgetManager.getInstance(context)
