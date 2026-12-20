@@ -13,6 +13,7 @@ import android.net.Uri
 object FastPairActionVault {
     const val EXTRA_GOOGLE_ACTION = "com.yohanan.fastpairwidget.EXTRA_GOOGLE_FAST_PAIR_ACTION"
     private const val REQUEST_CODE = 41720
+    private const val GOOGLE_PACKAGE = "com.google.android.gms"
 
     private fun wrapperIntent(context: Context): Intent =
         Intent(context, FastPairBatteryWidgetProvider::class.java).apply {
@@ -22,6 +23,9 @@ object FastPairActionVault {
 
     /** Creates or refreshes the system-held wrapper with the latest Google action. */
     fun capture(context: Context, googleAction: PendingIntent): PendingIntent {
+        require(googleAction.creatorPackage == GOOGLE_PACKAGE) {
+            "Only a Google Play services Fast Pair action can be saved"
+        }
         val intent = wrapperIntent(context).putExtra(EXTRA_GOOGLE_ACTION, googleAction)
         return PendingIntent.getBroadcast(
             context,
@@ -46,9 +50,10 @@ object FastPairActionVault {
 
     @Suppress("DEPRECATION")
     fun googleActionFrom(intent: Intent): PendingIntent? =
-        if (android.os.Build.VERSION.SDK_INT >= 33) {
+        val action = if (android.os.Build.VERSION.SDK_INT >= 33) {
             intent.getParcelableExtra(EXTRA_GOOGLE_ACTION, PendingIntent::class.java)
         } else {
             intent.getParcelableExtra(EXTRA_GOOGLE_ACTION)
         }
+        action?.takeIf { it.creatorPackage == GOOGLE_PACKAGE }
 }
