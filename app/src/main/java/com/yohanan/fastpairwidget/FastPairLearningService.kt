@@ -19,6 +19,7 @@ class FastPairLearningService : AccessibilityService() {
     private var overlay: Button? = null
     private var replayIndex = 0
     private var replayScheduled = false
+    private var replayWasActive = false
     private val prefs by lazy { getSharedPreferences(PREFS, MODE_PRIVATE) }
 
     override fun onServiceConnected() { super.onServiceConnected(); updateOverlay() }
@@ -30,7 +31,10 @@ class FastPairLearningService : AccessibilityService() {
         if (prefs.getBoolean(KEY_LEARNING, false) && event.eventType == AccessibilityEvent.TYPE_VIEW_CLICKED) {
             event.source?.let { recordClick(it) }
         }
-        if (prefs.getBoolean(KEY_REPLAY, false) &&
+        val replayNow = prefs.getBoolean(KEY_REPLAY, false)
+        if (replayNow && !replayWasActive) { replayIndex = 0; replayWasActive = true }
+        if (!replayNow && replayWasActive) { replayIndex = 0; replayWasActive = false }
+        if (replayNow &&
             (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED ||
              event.eventType == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED) && !replayScheduled) replayNext()
         updateOverlay()
