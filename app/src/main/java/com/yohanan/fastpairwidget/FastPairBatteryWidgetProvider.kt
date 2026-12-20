@@ -47,11 +47,7 @@ class FastPairBatteryWidgetProvider : AppWidgetProvider() {
         if (intent.action == ACTION_OPEN_DETAILS) {
             // Refresh first, then pass the newly captured Google PendingIntent.
             FastPairNotificationListener.refreshFromActiveNotifications()
-            FastPairDeviceNavigation.open(
-                context,
-                BatteryStore.deviceDetailsIntent,
-                refreshActiveFastPairNotification = {}
-            )
+            FastPairDeviceNavigation.open(context, BatteryStore.deviceDetailsIntent)
         }
     }
 
