@@ -40,6 +40,21 @@ class FastPairBatteryWidgetProvider : AppWidgetProvider() {
         updateWidget(context, manager, id)
     }
 
+    // Restore the original Preview 2.0 widget BroadcastReceiver click path.
+    // A widget tap is delivered as ACTION_OPEN_DETAILS to this provider.
+    override fun onReceive(context: Context, intent: Intent) {
+        super.onReceive(context, intent)
+        if (intent.action == ACTION_OPEN_DETAILS) {
+            // Refresh first, then pass the newly captured Google PendingIntent.
+            FastPairNotificationListener.refreshFromActiveNotifications()
+            FastPairDeviceNavigation.open(
+                context,
+                BatteryStore.deviceDetailsIntent,
+                refreshActiveFastPairNotification = {}
+            )
+        }
+    }
+
     companion object {
         const val ACTION_OPEN_DETAILS = "com.yohanan.fastpairwidget.ACTION_OPEN_DETAILS"
 
@@ -81,13 +96,11 @@ class FastPairBatteryWidgetProvider : AppWidgetProvider() {
             views.setTextViewText(R.id.tv_case_pct, "נרתיק: ${formatPct(state.casePct)}")
             views.setTextViewText(R.id.tv_left_pct, "שמאל: ${formatPct(state.leftPct)}")
 
-            // Launch a real Activity first. It then sends Google's saved notification
-            // PendingIntent from an Activity context, avoiding the Android 12+ receiver trampoline.
-            val click = Intent(context, DeviceDetailsRouterActivity::class.java).apply {
+            // Preview 2.0 used a direct widget Broadcast PendingIntent.
+            val click = Intent(context, FastPairBatteryWidgetProvider::class.java).apply {
                 action = ACTION_OPEN_DETAILS
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
             }
-            val pending = PendingIntent.getActivity(
+            val pending = PendingIntent.getBroadcast(
                 context, id, click, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
             views.setOnClickPendingIntent(R.id.widget_root, pending)
