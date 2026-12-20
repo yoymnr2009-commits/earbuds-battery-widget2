@@ -8,6 +8,8 @@ import android.provider.Settings
 import android.widget.Button
 import android.widget.SeekBar
 import android.widget.TextView
+import android.widget.Toast
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.NotificationManagerCompat
 
@@ -15,6 +17,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var tvStatus: TextView
     private lateinit var tvBluetoothDiagnostic: TextView
     private lateinit var btnBluetoothDiagnostic: Button
+    private lateinit var btnCheckUpdates: Button
     private val prefs by lazy { getSharedPreferences("widget_appearance", MODE_PRIVATE) }
     private val trackingPrefs by lazy { getSharedPreferences("live_tracking", MODE_PRIVATE) }
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -23,6 +26,7 @@ class MainActivity : AppCompatActivity() {
         tvStatus = findViewById(R.id.tv_status)
         tvBluetoothDiagnostic = findViewById(R.id.tv_bluetooth_diagnostic)
         btnBluetoothDiagnostic = findViewById(R.id.btn_bluetooth_diagnostic)
+        btnCheckUpdates = findViewById(R.id.btn_check_updates)
         val transparency = findViewById<SeekBar>(R.id.seek_transparency)
         val thickness = findViewById<SeekBar>(R.id.seek_size)
         val transparencyValue = findViewById<TextView>(R.id.tv_transparency_value)
@@ -50,7 +54,47 @@ class MainActivity : AppCompatActivity() {
         btnBluetoothDiagnostic.setOnClickListener {
             if (trackingPrefs.getBoolean("active", false)) stopLiveTracking() else requestPermissionsAndStartTracking()
         }
+        btnCheckUpdates.setOnClickListener { checkForUpdates(showNoUpdate = true) }
         refreshTrackingControls()
+        checkForUpdates(showNoUpdate = false)
+    }
+    private fun checkForUpdates(showNoUpdate: Boolean) {
+        btnCheckUpdates.isEnabled = false
+        btnCheckUpdates.text = "בודקת עדכונים…"
+        AppUpdater.check(this) { result ->
+            btnCheckUpdates.isEnabled = true
+            btnCheckUpdates.text = "בדיקת עדכונים"
+            result.fold(
+                onSuccess = { update ->
+                    if (update == null) {
+                        if (showNoUpdate) Toast.makeText(this, "האפליקציה מעודכנת לגרסה האחרונה.", Toast.LENGTH_SHORT).show()
+                    } else {
+                        val notes = update.notes.replace(Regex("(?m)^versionCode:.*$"), "").trim()
+                        AlertDialog.Builder(this)
+                            .setTitle("נמצא עדכון ${update.versionName}")
+                            .setMessage((if (notes.isBlank()) "גרסה חדשה זמינה להתקנה." else notes) + "\n\nהעדכון יותקן מעל האפליקציה הקיימת וישמור על הנתונים והווידג'ט.")
+                            .setNegativeButton("אחר כך", null)
+                            .setPositiveButton("הורדה והתקנה") { _, _ -> downloadUpdate(update) }
+                            .show()
+                    }
+                },
+                onFailure = {
+                    if (showNoUpdate) Toast.makeText(this, "לא ניתן לבדוק עדכונים: ${it.message}", Toast.LENGTH_LONG).show()
+                }
+            )
+        }
+    }
+    private fun downloadUpdate(update: AppUpdate) {
+        btnCheckUpdates.isEnabled = false
+        btnCheckUpdates.text = "מורידה עדכון…"
+        AppUpdater.downloadAndInstall(this, update) { result ->
+            btnCheckUpdates.isEnabled = true
+            btnCheckUpdates.text = "בדיקת עדכונים"
+            result.fold(
+                onSuccess = { Toast.makeText(this, it, Toast.LENGTH_SHORT).show() },
+                onFailure = { Toast.makeText(this, it.message ?: "ההתקנה לא הושלמה", Toast.LENGTH_LONG).show() }
+            )
+        }
     }
     override fun onResume() {
         super.onResume()
