@@ -13,8 +13,8 @@ android {
         applicationId = "com.yohanan.fastpairwidget.previewplus"
         minSdk = 26
         targetSdk = 35
-        versionCode = 7
-        versionName = "2.0.6"
+        versionCode = 8
+        versionName = "2.0.7"
     }
     signingConfigs {
         if (!signingStore.isNullOrBlank() && !signingStorePassword.isNullOrBlank() &&
