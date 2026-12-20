@@ -2,7 +2,7 @@ name: Build Android APK
 
 on:
   push:
-    branches: [ main, first-version-fixes, stable-update-and-notification-memory ]
+    branches: [ main, first-version-fixes, stable-update-and-notification-memory, experiment/pendingintent-vault-2.0.7 ]
   pull_request:
     branches: [ main ]
   workflow_dispatch:
