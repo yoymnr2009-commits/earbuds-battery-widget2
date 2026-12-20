@@ -1,91 +1,18 @@
 package com.yohanan.fastpairwidget
 
 import android.app.Notification
+import android.app.PendingIntent
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
 import android.os.Bundle
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
+import android.widget.RemoteViews
+import android.widget.Toast
+import java.util.Locale
 
-/**
- * Keeps only a high-confidence Fast Pair notification action.
- * Generic Google Nearby/device notifications must never replace it.
- */
 class FastPairNotificationListener : NotificationListenerService() {
-    override fun onListenerConnected() {
-        super.onListenerConnected()
-        activeService = this
-        scanActiveNotifications()
-    }
-
-    override fun onDestroy() {
-        if (activeService === this) activeService = null
-        super.onDestroy()
-    }
-
-    override fun onNotificationPosted(sbn: StatusBarNotification?) {
-        if (sbn?.packageName == GMS_PACKAGE && isSpecificFastPairNotification(sbn)) {
-            sbn.notification?.contentIntent?.let {
-                // Keep the last valid Fast Pair action in process memory even if
-                // Google later removes the notification from the shade.
-                BatteryStore.deviceDetailsIntent = it
-            }
-        }
-    }
-
-    override fun onNotificationRemoved(sbn: StatusBarNotification?) {
-        super.onNotificationRemoved(sbn)
-        // Intentionally retain the last headset-specific PendingIntent.
-    }
-
-    fun scanActiveNotifications(): Boolean {
-        return try {
-            // Prefer a currently active, headset-specific notification. If none
-            // exists, preserve the last action captured while it was active.
-            val candidate = activeNotifications
-                ?.filter {
-                    it.packageName == GMS_PACKAGE &&
-                        it.notification?.contentIntent != null &&
-                        isSpecificFastPairNotification(it)
-                }
-                ?.maxByOrNull { it.postTime }
-            val action = candidate?.notification?.contentIntent
-            if (action != null) {
-                BatteryStore.deviceDetailsIntent = action
-                true
-            } else BatteryStore.deviceDetailsIntent != null
-        } catch (_: Exception) {
-            false
-        }
-    }
-
-    private fun isSpecificFastPairNotification(sbn: StatusBarNotification): Boolean {
-        val text = collectText(sbn.notification).joinToString(" ").lowercase()
-        // Deliberately exclude broad words such as "nearby", "device" or "connected":
-        // they also occur in Google's general device-list notifications.
-        return listOf("soundcore", "p41i", "a3937", "fast pair", "fastpair")
-            .any { text.contains(it) }
-    }
-
-    private fun collectText(notification: Notification): List<String> {
-        val result = mutableListOf<String>()
-        val extras = notification.extras ?: return result
-        try {
-            for (key in extras.keySet()) appendText(result, extras.get(key), 0)
-            extras.getCharSequenceArray(Notification.EXTRA_TEXT_LINES)?.forEach { line ->
-                if (!line.isNullOrBlank()) result.add(line.toString())
-            }
-        } catch (_: Exception) {}
-        return result.filter { it.isNotBlank() }.distinct()
-    }
-
-    private fun appendText(out: MutableList<String>, value: Any?, depth: Int) {
-        if (value == null || depth > 3) return
-        when (value) {
-            is CharSequence -> out.add(value.toString())
-            is Bundle -> for (key in value.keySet()) appendText(out, value.get(key), depth + 1)
-            is Array<*> -> value.forEach { appendText(out, it, depth + 1) }
-            is Iterable<*> -> value.forEach { appendText(out, it, depth + 1) }
-        }
-    }
 
     companion object {
         private const val GMS_PACKAGE = "com.google.android.gms"
@@ -95,9 +22,114 @@ class FastPairNotificationListener : NotificationListenerService() {
 
         fun refreshFromActiveNotifications(): Boolean {
             return try {
-                activeService?.scanActiveNotifications() ?: (BatteryStore.deviceDetailsIntent != null)
+                val service = activeService
+                if (service != null) {
+                    service.scanActiveNotifications()
+                } else {
+                    BatteryStore.deviceDetailsIntent != null
+                }
             } catch (_: Exception) {
                 BatteryStore.deviceDetailsIntent != null
+            }
+        }
+    }
+
+    override fun onListenerConnected() {
+        super.onListenerConnected()
+        activeService = this
+        scanActiveNotifications()
+    }
+
+    override fun onDestroy() {
+        if (activeService === this) {
+            activeService = null
+        }
+        super.onDestroy()
+    }
+
+    override fun onNotificationPosted(sbn: StatusBarNotification?) {
+        if (sbn?.packageName == GMS_PACKAGE && isSpecificFastPairNotification(sbn)) {
+            val contentIntent = sbn.notification?.contentIntent
+            if (contentIntent != null) {
+                BatteryStore.deviceDetailsIntent = contentIntent
+            }
+        }
+    }
+
+    override fun onNotificationRemoved(sbn: StatusBarNotification?) {
+        super.onNotificationRemoved(sbn)
+    }
+
+    fun scanActiveNotifications(): Boolean {
+        return try {
+            val latest = getActiveNotifications()
+                ?.filter { sbn ->
+                    sbn.packageName == GMS_PACKAGE &&
+                        sbn.notification?.contentIntent != null &&
+                        isSpecificFastPairNotification(sbn)
+                }
+                ?.maxByOrNull { it.postTime }
+
+            val contentIntent = latest?.notification?.contentIntent
+            if (contentIntent != null) {
+                BatteryStore.deviceDetailsIntent = contentIntent
+                true
+            } else {
+                BatteryStore.deviceDetailsIntent != null
+            }
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    private fun isSpecificFastPairNotification(sbn: StatusBarNotification): Boolean {
+        val text = collectText(sbn.notification)
+            .joinToString(" ")
+            .lowercase(Locale.ROOT)
+        val keywords = listOf("soundcore", "p41i", "a3937", "fast pair", "fastpair")
+        return keywords.any { text.contains(it) }
+    }
+
+    private fun collectText(notification: Notification): List<String> {
+        val result = ArrayList<String>()
+        val extras = notification.extras ?: return result
+        try {
+            for (key in extras.keySet()) {
+                @Suppress("DEPRECATION")
+                appendText(result, extras.get(key), 0)
+            }
+            val lines = extras.getCharSequenceArray(Notification.EXTRA_TEXT_LINES)
+            if (lines != null) {
+                for (line in lines) {
+                    if (!line.isNullOrBlank()) {
+                        result.add(line.toString())
+                    }
+                }
+            }
+        } catch (_: Exception) {
+        }
+        return result.filter { it.isNotBlank() }.distinct()
+    }
+
+    private fun appendText(out: MutableList<String>, value: Any?, depth: Int) {
+        if (value == null || depth > 3) return
+        when (value) {
+            is CharSequence -> out.add(value.toString())
+            is Bundle -> {
+                for (key in value.keySet()) {
+                    @Suppress("DEPRECATION")
+                    appendText(out, value.get(key), depth + 1)
+                }
+            }
+            is Array<*> -> {
+                for (item in value) {
+                    appendText(out, item, depth + 1)
+                }
+            }
+            is Iterable<*> -> {
+                for (item in value) {
+                    appendText(out, item, depth + 1)
+                }
             }
         }
     }
