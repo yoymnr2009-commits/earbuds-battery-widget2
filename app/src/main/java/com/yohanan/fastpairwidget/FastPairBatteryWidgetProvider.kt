@@ -51,7 +51,7 @@ class FastPairBatteryWidgetProvider : AppWidgetProvider() {
      * keep the token in process memory and send it directly after a widget tap.
      */
     private fun openDeviceDetails(context: Context) {
-        FastPairNotificationListener.refreshFromActiveNotifications(context)
+        FastPairNotificationListener.refreshFromActiveNotifications()
         val originalGoogleAction = BatteryStore.deviceDetailsIntent
         if (originalGoogleAction != null) {
             try {
