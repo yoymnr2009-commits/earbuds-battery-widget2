@@ -1,43 +1,48 @@
 package com.yohanan.fastpairwidget
 
 import android.app.Activity
+import android.content.ActivityNotFoundException
+import android.content.ComponentName
+import android.content.Intent
 import android.os.Bundle
 import android.widget.Toast
 
 /**
- * A tiny visible Activity used as the user-initiated bridge from the widget.
- * Sending Google's notification PendingIntent from a BroadcastReceiver can be
- * blocked by Android's notification-trampoline restrictions.
+ * Opens the exact Google Fast Pair device-details activity.
+ * Deliberately does not fall back to Google's generic Nearby devices list.
  */
 class DeviceDetailsRouterActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        FastPairNotificationListener.refreshFromActiveNotifications()
-        val detailsAction = BatteryStore.deviceDetailsIntent
-
-        if (detailsAction == null) {
-            Toast.makeText(
-                this,
-                "לא נמצאה פעולת פרטי מכשיר של Google. פתח פעם אחת את התראת Soundcore/Fast Pair ואז נסה שוב.",
-                Toast.LENGTH_LONG
-            ).show()
-            finish()
-            return
-        }
+        val target = ComponentName(
+            "com.google.android.gms",
+            "com.google.android.gms.fastpair.devices.DevicesListSilkActivity"
+        )
+        val directIntent = Intent().setComponent(target).addFlags(
+            Intent.FLAG_ACTIVITY_NEW_TASK or
+                Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                Intent.FLAG_ACTIVITY_SINGLE_TOP
+        )
 
         try {
-            // Reuse the exact PendingIntent supplied by Google's headset-specific notification.
-            detailsAction.send()
+            startActivity(directIntent)
+            finish()
+        } catch (_: ActivityNotFoundException) {
+            showUnavailable()
+        } catch (_: SecurityException) {
+            showUnavailable()
         } catch (_: Exception) {
-            // Do not fall back to the general Nearby devices list: that is not the target page.
-            BatteryStore.deviceDetailsIntent = null
-            Toast.makeText(
-                this,
-                "פעולת פרטי המכשיר של Google כבר אינה זמינה. יש לפתוח מחדש את התראת האוזניות.",
-                Toast.LENGTH_LONG
-            ).show()
+            showUnavailable()
         }
+    }
+
+    private fun showUnavailable() {
+        Toast.makeText(
+            this,
+            "Google Fast Pair לא מאפשר לפתוח ישירות את עמוד פרטי המכשיר במכשיר הזה.",
+            Toast.LENGTH_LONG
+        ).show()
         finish()
     }
 }
