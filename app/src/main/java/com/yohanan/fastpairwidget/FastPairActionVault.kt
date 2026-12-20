@@ -22,10 +22,8 @@ object FastPairActionVault {
         }
 
     /** Creates or refreshes the system-held wrapper with the latest Google action. */
-    fun capture(context: Context, googleAction: PendingIntent): PendingIntent {
-        require(googleAction.creatorPackage == GOOGLE_PACKAGE) {
-            "Only a Google Play services Fast Pair action can be saved"
-        }
+    fun capture(context: Context, googleAction: PendingIntent): PendingIntent? {
+        if (googleAction.creatorPackage != GOOGLE_PACKAGE) return null
         val intent = wrapperIntent(context).putExtra(EXTRA_GOOGLE_ACTION, googleAction)
         return PendingIntent.getBroadcast(
             context,
