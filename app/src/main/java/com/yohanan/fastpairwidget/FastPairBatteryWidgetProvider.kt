@@ -8,7 +8,6 @@ import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.widget.RemoteViews
-import android.widget.Toast
 
 class FastPairBatteryWidgetProvider : AppWidgetProvider() {
     override fun onEnabled(context: Context) {
@@ -39,56 +38,6 @@ class FastPairBatteryWidgetProvider : AppWidgetProvider() {
     override fun onAppWidgetOptionsChanged(context: Context, manager: AppWidgetManager, id: Int, newOptions: Bundle) {
         super.onAppWidgetOptionsChanged(context, manager, id, newOptions)
         updateWidget(context, manager, id)
-    }
-
-    override fun onReceive(context: Context, intent: Intent) {
-        super.onReceive(context, intent)
-        if (intent.action == ACTION_OPEN_DETAILS) openDeviceDetails(context)
-    }
-
-    private fun openDeviceDetails(context: Context) {
-        // Only a notification explicitly identifying Fast Pair / this headset is trusted.
-        FastPairNotificationListener.refreshFromActiveNotifications()
-        val originalGoogleAction = BatteryStore.deviceDetailsIntent
-        if (originalGoogleAction != null) {
-            try {
-                originalGoogleAction.send()
-                return
-            } catch (_: Exception) {
-                BatteryStore.deviceDetailsIntent = null
-            }
-        }
-
-        // No valid headset-specific notification: try the headset Fast Pair screen first.
-        if (tryLaunchGoogleActivity(
-                context,
-                "com.google.android.gms.fastpair.devices.DevicesListSilkActivity"
-            )) return
-
-        // Last resort only: Google's general Nearby devices page.
-        if (tryLaunchGoogleActivity(
-                context,
-                "com.google.android.gms.nearby.discovery.devices.DevicesListActivity"
-            )) return
-
-        Toast.makeText(
-            context,
-            "Google לא אפשרה לפתוח את מסכי המכשירים ישירות.",
-            Toast.LENGTH_LONG
-        ).show()
-    }
-
-    private fun tryLaunchGoogleActivity(context: Context, className: String): Boolean {
-        return try {
-            val intent = Intent().apply {
-                component = ComponentName("com.google.android.gms", className)
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
-            context.startActivity(intent)
-            true
-        } catch (_: Exception) {
-            false
-        }
     }
 
     companion object {
@@ -132,9 +81,14 @@ class FastPairBatteryWidgetProvider : AppWidgetProvider() {
             views.setTextViewText(R.id.tv_case_pct, "נרתיק: ${formatPct(state.casePct)}")
             views.setTextViewText(R.id.tv_left_pct, "שמאל: ${formatPct(state.leftPct)}")
 
-            val click = Intent(context, FastPairBatteryWidgetProvider::class.java).apply { action = ACTION_OPEN_DETAILS }
-            val pending = PendingIntent.getBroadcast(
-                context, 0, click, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            // Launch a real Activity first. It then sends Google's saved notification
+            // PendingIntent from an Activity context, avoiding the Android 12+ receiver trampoline.
+            val click = Intent(context, DeviceDetailsRouterActivity::class.java).apply {
+                action = ACTION_OPEN_DETAILS
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            }
+            val pending = PendingIntent.getActivity(
+                context, id, click, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
             views.setOnClickPendingIntent(R.id.widget_root, pending)
             manager.updateAppWidget(id, views)
